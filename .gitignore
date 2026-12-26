@@ -1,6 +1,9 @@
-.venv/
+﻿.venv/
+__pycache__/
+*.pyc
 .env
-data/
-
+data/*
+!data/analytics.duckdb
+!data/ad_clicks.csv
 dbt/target/
 dbt/logs/
