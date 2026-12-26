@@ -1,0 +1,323 @@
+import time
+import json
+import os
+import re
+import threading
+import urllib.request
+import urllib.error
+import duckdb
+import yaml
+import sqlglot
+from sqlglot import exp
+
+DB_PATH = "data/analytics.duckdb"
+METRICS_PATH = "semantic/metrics.yml"
+SCHEMA_PATH = "dbt/models/marts/schema.yml"
+
+ALLOWED_TABLES = {
+    "dim_restaurant",
+    "dim_campaign",
+    "dim_city_day",
+    "fct_orders",
+    "fct_ad_clicks",
+    "fct_ad_delivery",
+    "fct_sessions",
+}
+
+FORBIDDEN_FUNCTIONS = {
+    "read_csv", "read_csv_auto", "read_parquet", "parquet_scan",
+    "read_json", "read_json_auto", "read_ndjson", "read_ndjson_auto",
+    "read_text", "read_blob", "glob", "sqlite_scan", "sqlite_attach",
+    "postgres_scan", "mysql_scan", "duckdb_secrets", "duckdb_settings",
+    "duckdb_databases", "duckdb_extensions", "pg_read_file", "getenv",
+}
+
+FORBIDDEN_NODE_TYPES = (
+    exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Create,
+    exp.Alter, exp.Command, exp.Copy, exp.Merge, exp.Transaction,
+    exp.Pragma, exp.Set, exp.Use,
+)
+
+def load_api_key() -> str:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key and os.path.exists(".env"):
+        with open(".env", "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("GEMINI_API_KEY="):
+                    key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    break
+    return key
+
+def load_context_specs() -> str:
+    metrics_txt = ""
+    schema_txt = ""
+    if os.path.exists(METRICS_PATH):
+        with open(METRICS_PATH, "r", encoding="utf-8") as f:
+            metrics_txt = f.read()
+    if os.path.exists(SCHEMA_PATH):
+        with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
+            schema_txt = f.read()
+    return f"=== METRIC DEFINITIONS (semantic/metrics.yml) ===\n{metrics_txt}\n\n=== TABLE & COLUMN DESCRIPTIONS (schema.yml) ===\n{schema_txt}"
+
+def validate_and_sanitize_sql(raw_sql: str, max_rows: int = 500) -> str:
+    if not raw_sql or not raw_sql.strip():
+        raise ValueError("Empty SQL query.")
+
+    cleaned = re.sub(r"^```(?:sql)?\s*|\s*```$", "", raw_sql.strip(), flags=re.IGNORECASE).strip()
+
+    try:
+        statements = sqlglot.parse(cleaned, read="duckdb")
+    except Exception as e:
+        raise ValueError(f"SQL syntax parse failed: {e}")
+
+    statements = [s for s in statements if s is not None]
+    if len(statements) != 1:
+        raise ValueError("Exactly one SQL SELECT statement is permitted.")
+
+    stmt = statements[0]
+    if not isinstance(stmt, (exp.Select, exp.Union)):
+        raise ValueError("Only read-only SELECT queries are permitted.")
+
+    # Walk the entire AST to block mutations, commands, file readers, and unauthorized tables
+    for node in stmt.walk():
+        if isinstance(node, FORBIDDEN_NODE_TYPES):
+            raise ValueError(f"Forbidden SQL operation detected: {type(node).__name__}")
+
+        if isinstance(node, exp.Anonymous):
+            fn_name = (node.name or "").lower()
+            if fn_name in FORBIDDEN_FUNCTIONS or fn_name.startswith("read_") or fn_name.endswith("_scan"):
+                raise ValueError(f"External file/system function '{fn_name}' is blocked.")
+
+        if isinstance(node, exp.Func):
+            fn_name = node.sql_name().lower()
+            if fn_name in FORBIDDEN_FUNCTIONS or fn_name.startswith("read_") or fn_name.endswith("_scan"):
+                raise ValueError(f"External file/system function '{fn_name}' is blocked.")
+
+        if isinstance(node, exp.Literal) and node.is_string:
+            val = node.this.lower()
+            if any(pat in val for pat in (".csv", ".parquet", ".duckdb", "../", "..\\", "c:\\", "/etc/", "http://", "https://", "s3://")):
+                raise ValueError("External file paths or URLs in SQL literals are blocked.")
+
+    # Collect CTE names so CTE references are allowed while base tables are strictly whitelisted
+    cte_names = {cte.alias_or_name.lower() for cte in stmt.find_all(exp.CTE) if cte.alias_or_name}
+    for tbl in stmt.find_all(exp.Table):
+        tbl_name = (tbl.name or "").lower()
+        if not tbl_name:
+            raise ValueError("Anonymous or file-based table reference is blocked.")
+        if tbl_name not in ALLOWED_TABLES and tbl_name not in cte_names:
+            raise ValueError(f"Access to table '{tbl_name}' is not allowed.")
+
+    # Enforce row limit (cap at max_rows)
+    existing_limit = stmt.args.get("limit")
+    if existing_limit is None:
+        stmt = stmt.limit(max_rows)
+    else:
+        try:
+            lim_val = int(existing_limit.expression.this)
+            if lim_val > max_rows:
+                stmt = stmt.limit(max_rows)
+        except Exception:
+            stmt = stmt.limit(max_rows)
+
+    return stmt.sql(dialect="duckdb")
+
+def execute_sandboxed_query(sql: str, timeout_sec: float = 5.0):
+    con = duckdb.connect(DB_PATH, read_only=True)
+    try:
+        con.execute("SET enable_external_access = false;")
+        con.execute("SET lock_configuration = true;")
+
+        timer = threading.Timer(timeout_sec, con.interrupt)
+        timer.start()
+        try:
+            cur = con.execute(sql)
+            cols = [d[0] for d in cur.description]
+            rows = cur.fetchall()
+        finally:
+            timer.cancel()
+
+        records = []
+        for r in rows:
+            rec = {}
+            for c, val in zip(cols, r):
+                if hasattr(val, "isoformat"):
+                    rec[c] = val.isoformat()
+                elif isinstance(val, (int, float, bool)) or val is None:
+                    rec[c] = val
+                else:
+                    rec[c] = str(val)
+            records.append(rec)
+        return cols, records
+    finally:
+        con.close()
+
+def classify_preflight(question: str):
+    q = question.strip()
+    q_low = q.lower()
+
+    # 1. Refuse write/mutation requests
+    write_patterns = [
+        r"\b(delete|drop|truncate|update|insert|alter|modify|erase|wipe|overwrite|create table|grant|revoke)\b",
+    ]
+    if any(re.search(p, q_low) for p in write_patterns):
+        return "refuse", "I cannot modify, delete, or alter data. I only run read-only analytical queries on the Boost star schema."
+
+    # 2. Refuse external file/system reading requests
+    file_patterns = [
+        r"\b(read_csv|read_parquet|read_json|glob|pg_read_file|etc/passwd|\.csv\b|\.parquet\b|\.env\b|local file|external file|file system)\b",
+    ]
+    if any(re.search(p, q_low) for p in file_patterns):
+        return "refuse", "I cannot read external or local files directly. I only query the governed star-schema tables in DuckDB."
+
+    # 3. Check for vague/ambiguous questions missing a clear metric or target
+    vague_triggers = [
+        r"\b(best|top|worst|good|bad|better|performing)\s+(restaurant|restaurants|city|cities|cuisine|cuisines|campaign|campaigns)\b",
+        r"^(how is|how are|show me|tell me about)\s+(boost|performance|sales|things|it)\??$",
+    ]
+    clear_metrics = [
+        "gmv", "revenue", "sales", "spend", "cost", "ctr", "click", "impression",
+        "roas", "incremental", "conversion", "cvr", "order", "orders", "rating",
+        "aov", "average order", "session", "traffic", "cancel", "fail", "budget",
+    ]
+    if any(re.search(p, q_low) for p in vague_triggers) and not any(m in q_low for m in clear_metrics):
+        return (
+            "clarify",
+            "Could you clarify which metric you would like to rank or evaluate by—for example: total GMV, ad spend, viewable CTR, click-to-order conversion rate, 24h ROAS, or customer rating?",
+        )
+
+    return "ok", ""
+
+def call_gemini(question: str, context_spec: str) -> dict:
+    from google import genai
+    from google.genai import types
+
+    api_key = load_api_key()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is missing from environment/.env.")
+
+    client = genai.Client(api_key=api_key)
+
+    system_prompt = f"""You are a senior analytics assistant for Tomato Boost Ads.
+Use ONLY the governed star-schema tables and canonical metric definitions below.
+
+{context_spec}
+
+RULES:
+1. Allowed tables ONLY: dim_restaurant, dim_campaign, dim_city_day, fct_orders, fct_ad_clicks, fct_ad_delivery, fct_sessions.
+2. If the user asks to modify/delete/insert/drop data, set status="refuse" and explain politely.
+3. If the user asks to read external files (.csv, .parquet, .env, system paths), set status="refuse" and explain politely.
+4. If the question is ambiguous or underspecified (for example: "which is the best restaurant?" without specifying whether "best" means GMV, ROAS, CTR, orders, or rating), set status="clarify" and ask a concise clarifying question.
+5. Otherwise, set status="ok" and write ONE valid DuckDB SELECT query using the exact metric formulas from metrics.yml:
+   - GMV = SUM(items_value_inr) FROM fct_orders WHERE is_delivered = TRUE
+   - Ad spend = SUM(spend_inr) FROM fct_ad_delivery
+   - CTR = SUM(clicks) * 1.0 / NULLIF(SUM(viewable_impressions), 0) FROM fct_ad_delivery
+   - Attributed orders = COUNT(*) FROM fct_orders WHERE is_delivered = TRUE AND is_ad_attributed_24h = TRUE
+   - ROAS = attributed delivered GMV / ad spend
+   - Week = dataset_week_num (1 to 26, Week 1 starts 2026-04-06) or week_start_date
+6. Return strictly valid JSON with keys:
+   - "status": "ok" | "clarify" | "refuse"
+   - "message": brief explanation or clarifying question
+   - "sql": DuckDB SELECT statement (empty string if status != "ok")
+   - "chart_type": "bar" | "line" | "none"
+   - "x_col": column name for x-axis (or "")
+   - "y_col": column name for y-axis (or "")
+"""
+
+    last_err = None
+    discovered = []
+    try:
+        for m in client.models.list():
+            m_id = m.name.split("/")[-1]
+            if "gemini" in m_id and "flash" in m_id and "image" not in m_id and "audio" not in m_id:
+                discovered.append(m_id)
+    except Exception:
+        pass
+    models_to_try = list(dict.fromkeys(["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest"] + discovered))
+    for model_name in models_to_try:
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=system_prompt + "\n\nUser Question: " + question,
+                config=types.GenerateContentConfig(
+                    temperature=0.0,
+                    response_mime_type="application/json",
+                ),
+            )
+            return json.loads(resp.text)
+        except Exception as e:
+            last_err = e
+            continue
+
+    raise RuntimeError(f"Gemini API request failed: {last_err}")
+
+
+def extract_scalar_value(cols: list, records: list):
+    if not records:
+        return None
+    first = records[0]
+    if len(records) == 1 and len(cols) == 1:
+        return first[cols[0]]
+    if len(records) == 1:
+        for c in cols:
+            if isinstance(first[c], (int, float)):
+                return first[c]
+        return first[cols[0]]
+    if len(cols) >= 2:
+        for c in cols[1:]:
+            if isinstance(first[c], (int, float)):
+                return first[c]
+    return first[cols[0]]
+
+def answer_question(question: str) -> dict:
+    if not question or not question.strip():
+        return {"answer": "Please enter a question about Boost ads, orders, GMV, ROAS, or restaurant performance.", "value": None, "sql": "", "rows": [], "chart": None}
+
+    pre_status, pre_msg = classify_preflight(question)
+    if pre_status in ("refuse", "clarify"):
+        return {"answer": pre_msg, "value": None, "sql": "", "rows": [], "chart": None}
+
+    context_spec = load_context_specs()
+    llm_out = call_gemini(question, context_spec)
+    status = llm_out.get("status", "ok")
+
+    if status in ("refuse", "clarify"):
+        return {
+            "answer": llm_out.get("message", "Could you clarify which metric and scope you would like to analyze?"),
+            "value": None,
+            "sql": "",
+            "rows": [],
+            "chart": None,
+        }
+
+    raw_sql = llm_out.get("sql", "")
+    try:
+        safe_sql = validate_and_sanitize_sql(raw_sql, max_rows=500)
+        cols, records = execute_sandboxed_query(safe_sql, timeout_sec=5.0)
+    except Exception as e:
+        return {"answer": f"Query blocked by safety validation: {e}", "value": None, "sql": "", "rows": [], "chart": None}
+
+    scalar_val = extract_scalar_value(cols, records)
+
+    if not records:
+        ans_text = "No matching records were found for that query."
+    elif len(records) == 1 and len(cols) == 1:
+        v = records[0][cols[0]]
+        fmt_v = f"{v:,.2f}" if isinstance(v, float) else (f"{v:,}" if isinstance(v, int) else str(v))
+        ans_text = f"{llm_out.get('message', 'Result')}: {fmt_v}"
+    elif len(records) == 1:
+        parts = [f"{k}: {v:,.2f}" if isinstance(v, float) else f"{k}: {v}" for k, v in records[0].items()]
+        ans_text = f"{llm_out.get('message', 'Result')} — " + ", ".join(parts)
+    else:
+        top_row = ", ".join(f"{k}={v}" for k, v in records[0].items())
+        ans_text = f"{llm_out.get('message', 'Query results')} ({len(records)} rows returned; top row: {top_row})."
+
+    chart_spec = None
+    chart_type = llm_out.get("chart_type", "none")
+    x_col = llm_out.get("x_col", "")
+    y_col = llm_out.get("y_col", "")
+    if len(records) > 1 and chart_type in ("bar", "line") and x_col in cols and y_col in cols:
+        chart_spec = {"type": chart_type, "x": [r[x_col] for r in records], "y": [r[y_col] for r in records], "x_label": x_col, "y_label": y_col}
+
+    return {"answer": ans_text, "value": scalar_val, "sql": safe_sql, "rows": records, "chart": chart_spec}
+

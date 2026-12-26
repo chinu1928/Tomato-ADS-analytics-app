@@ -1,4 +1,4 @@
-﻿import json
+import json
 import duckdb
 from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -408,3 +408,87 @@ Plotly.newPlot('restChart', [
 </body>
 </html>"""
     return HTMLResponse(content=html)
+
+from pydantic import BaseModel
+from app.ai_analyst import answer_question
+
+class AskRequest(BaseModel):
+    question: str
+
+@app.post("/api/ask")
+def api_ask(payload: AskRequest):
+    try:
+        return answer_question(payload.question)
+    except Exception as e:
+        return {"answer": f"The AI service is temporarily unavailable: {e}", "value": None, "sql": "", "rows": [], "chart": None}
+
+@app.get("/ask", response_class=HTMLResponse)
+def ask_page():
+    return HTMLResponse(content="""<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Analyst - Tomato Boost</title>
+  <style>
+    body { margin:0; background:#f3f4f6; color:#1f2937; font-family:system-ui,-apple-system,sans-serif; }
+    nav { background:#111827; color:#fff; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
+    nav a { color:#f9fafb; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:14px; }
+    .container { max-width:960px; margin:24px auto; padding:0 20px; }
+    .card { background:#fff; border-radius:10px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.08); margin-bottom:20px; }
+    input { flex:1; padding:10px 12px; border-radius:6px; border:1px solid #d1d5db; font-size:14px; }
+    button { background:#e11d48; color:#fff; border:none; padding:10px 18px; border-radius:6px; font-weight:600; cursor:pointer; }
+    pre { background:#111827; color:#f9fafb; padding:12px; border-radius:8px; overflow-x:auto; font-size:12px; }
+  </style>
+</head>
+<body>
+<nav>
+  <div style="font-weight:700;font-size:18px;">Tomato Boost Ads Analytics</div>
+  <div style="display:flex;gap:14px;">
+    <a href="/ads">Ads Team Dashboard</a>
+    <a href="/restaurant">Restaurant Partner View</a>
+    <a href="/ask" style="background:#e11d48;">AI Analyst</a>
+  </div>
+</nav>
+<div class="container">
+  <div class="card">
+    <h1 style="margin:0 0 6px;font-size:22px;">Ask the Boost AI Analyst</h1>
+    <p style="margin:0 0 14px;color:#4b5563;font-size:14px;">Backed by semantic/metrics.yml, dbt schema descriptions, sqlglot AST validation, and read-only DuckDB.</p>
+    <div style="display:flex;gap:10px;">
+      <input id="qInput" type="text" placeholder="e.g., What was total ad spend across all campaigns?" />
+      <button onclick="runAsk()">Ask</button>
+    </div>
+  </div>
+  <div id="resultCard" class="card" style="display:none;">
+    <h3 style="margin-top:0;">Answer</h3>
+    <p id="ansText" style="font-size:15px;font-weight:600;"></p>
+    <div id="chartBox" style="margin:14px 0;"></div>
+    <h4>Executed SQL</h4>
+    <pre id="sqlText"></pre>
+  </div>
+</div>
+<script>
+async function runAsk() {
+  const q = document.getElementById('qInput').value;
+  const res = await fetch('/api/ask', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({question: q})
+  });
+  const data = await res.json();
+  document.getElementById('resultCard').style.display = 'block';
+  document.getElementById('ansText').innerText = data.answer;
+  document.getElementById('sqlText').innerText = data.sql || '(No SQL executed)';
+  const box = document.getElementById('chartBox');
+  box.innerHTML = '';
+  if (data.chart && data.chart.x && data.chart.x.length > 1) {
+    const maxV = Math.max(...data.chart.y.map(Number), 1);
+    box.innerHTML = data.chart.x.slice(0, 12).map((lbl, i) => {
+      const val = Number(data.chart.y[i]) || 0;
+      const pct = Math.max(2, Math.round((val / maxV) * 100));
+      return `<div style="margin:6px 0;font-size:13px;"><strong>${lbl}</strong>: ${val.toLocaleString()}
+        <div style="background:#e5e7eb;border-radius:4px;height:14px;"><div style="background:#e11d48;width:${pct}%;height:14px;border-radius:4px;"></div></div></div>`;
+    }).join('');
+  }
+}
+</script>
+</body>
+</html>""")
