@@ -17,6 +17,8 @@ NAV_HTML = """
   <div style="display:flex;gap:18px;font-size:14px;">
     <a href="/ads" style="color:#f9fafb;text-decoration:none;padding:6px 12px;border-radius:6px;background:{ads_bg};">Ads Team Dashboard</a>
     <a href="/restaurant" style="color:#f9fafb;text-decoration:none;padding:6px 12px;border-radius:6px;background:{rest_bg};">Restaurant Partner View</a>
+    <a href="/ask" style="color:#f9fafb;text-decoration:none;padding:6px 12px;border-radius:6px;background:transparent;">AI Analyst</a>
+    <a href="/bonus" style="color:#f9fafb;text-decoration:none;padding:6px 12px;border-radius:6px;background:transparent;">Decision Suite</a>
   </div>
 </nav>
 """
