@@ -1,6 +1,6 @@
-﻿# Tomato Boost Ads Analytics & AI Analyst
+# Tomato Boost Ads Analytics & AI Analyst
 
-* **Live Web App (Render):** https://tomato-ads-analytics-appabout:sanitized (`/ads`, `/restaurant`, `/ask`, `/bonus`, and `POST /api/ask`) — *Note: Render Free tier spins down after 15 mins of inactivity (~40s cold wake-up).*
+* **Live Web App (Render):** https://tomato-ads-analytics-app.onrender.com/ads (`/ads`, `/restaurant`, `/ask`, `/bonus`, and `POST /api/ask`) — *Note: Render Free tier spins down after 15 mins of inactivity (~40s cold wake-up).*
 * **2-Page Executive Readout (PDF):** [docs/executive_readout.pdf](https://github.com/blob/main/docs/executive_readout.pdf)
 
 ## Repository Structure
