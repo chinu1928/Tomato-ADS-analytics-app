@@ -446,6 +446,7 @@ def ask_page():
     <a href="/ads">Ads Team Dashboard</a>
     <a href="/restaurant">Restaurant Partner View</a>
     <a href="/ask" style="background:#e11d48;">AI Analyst</a>
+    <a href="/bonus">Decision Suite</a>
   </div>
 </nav>
 <div class="container">
@@ -492,3 +493,10 @@ async function runAsk() {
 </script>
 </body>
 </html>""")
+
+
+from app.bonus_features import build_bonus_page
+
+@app.get("/bonus", response_class=HTMLResponse)
+def bonus_dashboard():
+    return HTMLResponse(content=build_bonus_page())
