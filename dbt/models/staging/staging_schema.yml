@@ -1,0 +1,15 @@
+﻿version: 2
+
+models:
+  - name: stg_orders
+    description: "Deduplicated orders with standardized city names; retains null customer_id rows for accurate GMV while surfacing them as warnings."
+    columns:
+      - name: order_id
+        description: "Unique order identifier after deduplicating 1,200 repeated order IDs."
+        tests: [unique, not_null]
+      - name: customer_id
+        description: "Customer identifier (395 deduplicated orders have NULL customer_id and are warned rather than dropped)."
+        tests:
+          - not_null:
+              config:
+                severity: warn

@@ -1,110 +1,398 @@
-﻿version: 2
-
+version: 2
 models:
-  - name: dim_restaurant
-    description: "One row per restaurant with standardized city names."
-    columns:
-      - name: restaurant_id
-        tests:
-          - unique
-          - not_null
-      - name: city
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
-
-  - name: dim_campaign
-    description: "One row per Boost ad campaign."
-    columns:
-      - name: campaign_id
-        tests:
-          - unique
-          - not_null
-      - name: restaurant_id
-        tests:
-          - not_null
-          - relationships:
-              to: ref('dim_restaurant')
-              field: restaurant_id
-
-  - name: dim_city_day
-    description: "One row per city and calendar date with weather, festival, and Boost launch flags."
-    columns:
-      - name: date
-        tests:
-          - not_null
-      - name: city
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
-
-  - name: fct_orders
-    description: "One row per deduplicated order attempt with 24h last-click same-restaurant Boost attribution."
-    columns:
-      - name: order_id
-        tests:
-          - unique
-          - not_null
-      - name: restaurant_id
-        tests:
-          - not_null
-          - relationships:
-              to: ref('dim_restaurant')
-              field: restaurant_id
-      - name: city
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
-      - name: status
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['delivered', 'cancelled', 'payment_failed']
-
-  - name: fct_ad_clicks
-    description: "One row per valid in-flight ad click (excluding pre-campaign-start clicks)."
-    columns:
-      - name: click_id
-        tests:
-          - unique
-          - not_null
-      - name: campaign_id
-        tests:
-          - not_null
-          - relationships:
-              to: ref('dim_campaign')
-              field: campaign_id
-      - name: restaurant_id
-        tests:
-          - not_null
-          - relationships:
-              to: ref('dim_restaurant')
-              field: restaurant_id
-
-  - name: fct_ad_delivery
-    description: "One row per campaign and day combining impressions, clicks, actual spend, and budget-capped spend."
-    columns:
-      - name: campaign_id
-        tests:
-          - not_null
-          - relationships:
-              to: ref('dim_campaign')
-              field: campaign_id
-      - name: date
-        tests:
-          - not_null
-
-  - name: fct_sessions
-    description: "One row per city, day, platform, and app version."
-    columns:
-      - name: city
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
-      - name: date
-        tests:
-          - not_null
+- name: dim_restaurant
+  description: One row per restaurant with normalized city names and profile metadata.
+  columns:
+  - name: restaurant_id
+    description: Primary key uniquely identifying each restaurant.
+    tests:
+    - unique
+    - not_null
+  - name: restaurant_name
+    description: Display name of the restaurant.
+    tests:
+    - not_null
+  - name: city
+    description: Standardized Indian city name (9 launch cities).
+    tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: &id001
+          - Bengaluru
+          - Hyderabad
+          - Pune
+          - Chennai
+          - Mumbai
+          - Delhi
+          - Kolkata
+          - Ahmedabad
+          - Jaipur
+  - name: cuisine
+    description: Primary cuisine category served by the restaurant.
+    tests:
+    - not_null
+  - name: rating
+    description: Customer rating score on a 1.0 to 5.0 scale.
+    tests:
+    - not_null
+  - name: avg_item_price_inr
+    description: Average menu item price in INR.
+    tests:
+    - not_null
+  - name: onboarded_date
+    description: Date the restaurant joined the food delivery platform.
+    tests:
+    - not_null
+- name: dim_campaign
+  description: One row per Boost ad campaign configured by a restaurant.
+  columns:
+  - name: campaign_id
+    description: Primary key uniquely identifying each Boost campaign.
+    tests:
+    - unique
+    - not_null
+  - name: restaurant_id
+    description: Foreign key linking to dim_restaurant.
+    tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_restaurant')
+          field: restaurant_id
+  - name: city
+    description: Standardized city of the restaurant running the campaign.
+    tests:
+    - not_null
+  - name: cuisine
+    description: Cuisine category of the restaurant running the campaign.
+    tests:
+    - not_null
+  - name: start_date
+    description: Scheduled campaign start date (IST).
+    tests:
+    - not_null
+  - name: end_date
+    description: Scheduled campaign end date (IST); NULL if open-ended.
+  - name: cpc_bid_inr
+    description: Configured cost-per-click bid in INR.
+    tests:
+    - not_null
+  - name: daily_budget_inr
+    description: Configured maximum daily spend cap in INR.
+    tests:
+    - not_null
+  - name: objective
+    description: Campaign marketing objective.
+    tests:
+    - not_null
+- name: dim_city_day
+  description: One row per city and calendar date (182 days x 9 cities) with weather,
+    festival, and Boost rollout flags.
+  columns:
+  - name: date
+    description: Calendar date in IST (2026-04-06 to 2026-10-04).
+    tests:
+    - not_null
+  - name: city
+    description: Standardized city name.
+    tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: *id001
+  - name: week_start_date
+    description: Monday start date of the ISO calendar week.
+    tests:
+    - not_null
+  - name: iso_week_num
+    description: ISO-8601 calendar week number of 2026.
+    tests:
+    - not_null
+  - name: dataset_week_num
+    description: 1-indexed week number within the 26-week observation window (1 =
+      2026-04-06).
+    tests:
+    - not_null
+  - name: day_of_week
+    description: Full English weekday name (Monday through Sunday).
+    tests:
+    - not_null
+  - name: is_weekend
+    description: Boolean flag indicating Saturday or Sunday.
+    tests:
+    - not_null
+  - name: rain_mm
+    description: Recorded daily rainfall in millimeters.
+    tests:
+    - not_null
+  - name: is_rainy_day
+    description: Boolean flag indicating rain_mm > 0.
+    tests:
+    - not_null
+  - name: is_festival
+    description: Boolean flag indicating a regional or national festival/holiday.
+    tests:
+    - not_null
+  - name: festival_name
+    description: Name of the festival when is_festival is true; NULL otherwise.
+  - name: boost_launch_date
+    description: City-specific Boost product launch date (2026-06-01 Wave 1; 2026-07-27
+      Wave 2).
+    tests:
+    - not_null
+  - name: is_boost_live
+    description: Boolean flag indicating whether Boost had launched in that city on
+      that date.
+    tests:
+    - not_null
+- name: fct_orders
+  description: One row per deduplicated order attempt with standardized cities and
+    24-hour last-click same-restaurant Boost attribution.
+  columns:
+  - name: order_id
+    description: Primary key uniquely identifying each order attempt.
+    tests:
+    - unique
+    - not_null
+  - name: restaurant_id
+    description: Foreign key linking to dim_restaurant.
+    tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_restaurant')
+          field: restaurant_id
+  - name: customer_id
+    description: Customer identifier; NULL for 395 anonymous/guest order records.
+  - name: city
+    description: Standardized delivery city name.
+    tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: *id001
+  - name: order_ts
+    description: Order creation timestamp in IST.
+    tests:
+    - not_null
+  - name: order_date
+    description: Calendar date of order creation (IST).
+    tests:
+    - not_null
+  - name: week_start_date
+    description: Monday start date of the order's ISO calendar week.
+    tests:
+    - not_null
+  - name: platform
+    description: Client platform used to place the order (android, ios, web).
+    tests:
+    - not_null
+  - name: app_version
+    description: Client app version string at the time of order.
+    tests:
+    - not_null
+  - name: payment_method
+    description: Payment instrument used (upi, card, wallet, cod).
+    tests:
+    - not_null
+  - name: items_value_inr
+    description: Gross item subtotal (GMV) in INR before delivery fees and discounts.
+    tests:
+    - not_null
+  - name: delivery_fee_inr
+    description: Delivery fee charged in INR.
+    tests:
+    - not_null
+  - name: discount_inr
+    description: Promotional discount applied in INR.
+    tests:
+    - not_null
+  - name: net_order_value_inr
+    description: Net payable order total in INR (items_value_inr + delivery_fee_inr
+      - discount_inr).
+    tests:
+    - not_null
+  - name: status
+    description: Final order attempt outcome (delivered, cancelled, payment_failed).
+    tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - delivered
+          - cancelled
+          - payment_failed
+  - name: is_delivered
+    description: Boolean flag indicating status = 'delivered'.
+    tests:
+    - not_null
+  - name: is_ad_attributed_24h
+    description: Boolean flag indicating order occurred within 24h after an ad click
+      on the same restaurant by the same customer.
+    tests:
+    - not_null
+  - name: attributed_click_id
+    description: Foreign key to fct_ad_clicks for the last click within 24h prior
+      to order; NULL if unattributed.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('fct_ad_clicks')
+          field: click_id
+  - name: attributed_campaign_id
+    description: Foreign key to dim_campaign associated with attributed_click_id;
+      NULL if unattributed.
+    tests:
+    - relationships:
+        arguments:
+          to: ref('dim_campaign')
+          field: campaign_id
+  - name: attributed_click_ts
+    description: Timestamp of the attributed ad click; NULL if unattributed.
+- name: fct_ad_clicks
+  description: One row per valid in-flight Boost ad click (excluding pre-campaign-start
+    clicks).
+  columns:
+  - name: click_id
+    description: Primary key uniquely identifying each valid ad click.
+    tests:
+    - unique
+    - not_null
+  - name: campaign_id
+    description: Foreign key linking to dim_campaign.
+    tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_campaign')
+          field: campaign_id
+  - name: restaurant_id
+    description: Foreign key linking to dim_restaurant.
+    tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_restaurant')
+          field: restaurant_id
+  - name: city
+    description: Standardized city of the advertised restaurant.
+    tests:
+    - not_null
+  - name: customer_id
+    description: Customer identifier of the user who clicked the ad.
+    tests:
+    - not_null
+  - name: click_ts
+    description: Timestamp when the ad click occurred (IST).
+    tests:
+    - not_null
+  - name: click_date
+    description: Calendar date of the ad click (IST).
+    tests:
+    - not_null
+  - name: week_start_date
+    description: Monday start date of the click's ISO calendar week.
+    tests:
+    - not_null
+  - name: platform
+    description: Client platform where the click occurred.
+    tests:
+    - not_null
+  - name: cost_inr
+    description: Actual CPC charge incurred for this click in INR.
+    tests:
+    - not_null
+- name: fct_ad_delivery
+  description: One row per campaign and day combining impressions, viewable impressions,
+    valid clicks, actual spend, and budget-capped spend.
+  columns:
+  - name: campaign_id
+    description: Foreign key linking to dim_campaign (composite key campaign_id +
+      date).
+    tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_campaign')
+          field: campaign_id
+  - name: restaurant_id
+    description: Foreign key linking to dim_restaurant.
+    tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_restaurant')
+          field: restaurant_id
+  - name: city
+    description: Standardized city of the restaurant.
+    tests:
+    - not_null
+  - name: date
+    description: Calendar date of ad delivery (composite key campaign_id + date).
+    tests:
+    - not_null
+  - name: week_start_date
+    description: Monday start date of the delivery ISO calendar week.
+    tests:
+    - not_null
+  - name: impressions
+    description: Total served ad impressions for the campaign on that date.
+    tests:
+    - not_null
+  - name: viewable_impressions
+    description: Impressions meeting viewability threshold (must be <= impressions).
+    tests:
+    - not_null
+  - name: clicks
+    description: Count of valid in-flight ad clicks for the campaign on that date.
+    tests:
+    - not_null
+  - name: spend_inr
+    description: Total uncapped CPC ad spend in INR for the campaign on that date.
+    tests:
+    - not_null
+  - name: daily_budget_inr
+    description: Configured daily budget cap in INR from dim_campaign.
+    tests:
+    - not_null
+  - name: capped_spend_inr
+    description: Daily spend capped at daily_budget_inr (LEAST(spend_inr, daily_budget_inr)).
+    tests:
+    - not_null
+  - name: is_over_daily_budget
+    description: Boolean flag indicating spend_inr exceeded daily_budget_inr.
+    tests:
+    - not_null
+- name: fct_sessions
+  description: One row per city, day, platform, and app version recording user app
+    sessions.
+  columns:
+  - name: city
+    description: Standardized city name.
+    tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: *id001
+  - name: date
+    description: Calendar date in IST.
+    tests:
+    - not_null
+  - name: week_start_date
+    description: Monday start date of the session's ISO calendar week.
+    tests:
+    - not_null
+  - name: platform
+    description: Client platform (android, ios, web).
+    tests:
+    - not_null
+  - name: app_version
+    description: Client app version string.
+    tests:
+    - not_null
+  - name: sessions
+    description: Total recorded app sessions for that city, date, platform, and app
+      version.
+    tests:
+    - not_null
