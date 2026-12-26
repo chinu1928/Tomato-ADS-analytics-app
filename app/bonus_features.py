@@ -1,4 +1,4 @@
-﻿import json
+import json
 import duckdb
 import numpy as np
 import pandas as pd
@@ -177,7 +177,7 @@ def build_bonus_page() -> str:
         mape_pct = float(np.mean(np.abs(test_df["gmv_inr"] - test_df["pred_gmv"]) / test_df["gmv_inr"]) * 100)
 
         # Next week (Week 27) forecast assuming average rain & non-festival
-        X_w27 = pd.DataFrame({"const": [1.0], "week":, "rain_mm": [train_df["rain_mm"].mean()], "is_festival": [0]})
+        X_w27 = pd.DataFrame({"const": [1.0], "week": [27], "rain_mm": [train_df["rain_mm"].mean()], "is_festival": [0]})
         w27_pred = ols_model.get_prediction(X_w27).summary_frame(alpha=0.05).iloc[0]
 
         # ------------------------------------------------------------------
