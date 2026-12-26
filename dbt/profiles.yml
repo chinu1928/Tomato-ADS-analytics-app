@@ -1,0 +1,7 @@
+﻿tomato_ads_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: '../data/analytics.duckdb'
+      threads: 4

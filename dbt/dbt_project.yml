@@ -1,0 +1,17 @@
+﻿name: 'tomato_ads_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'tomato_ads_analytics'
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  tomato_ads_analytics:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

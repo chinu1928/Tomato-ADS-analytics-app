@@ -1,0 +1,110 @@
+﻿version: 2
+
+models:
+  - name: dim_restaurant
+    description: "One row per restaurant with standardized city names."
+    columns:
+      - name: restaurant_id
+        tests:
+          - unique
+          - not_null
+      - name: city
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
+
+  - name: dim_campaign
+    description: "One row per Boost ad campaign."
+    columns:
+      - name: campaign_id
+        tests:
+          - unique
+          - not_null
+      - name: restaurant_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_restaurant')
+              field: restaurant_id
+
+  - name: dim_city_day
+    description: "One row per city and calendar date with weather, festival, and Boost launch flags."
+    columns:
+      - name: date
+        tests:
+          - not_null
+      - name: city
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
+
+  - name: fct_orders
+    description: "One row per deduplicated order attempt with 24h last-click same-restaurant Boost attribution."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: restaurant_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_restaurant')
+              field: restaurant_id
+      - name: city
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['delivered', 'cancelled', 'payment_failed']
+
+  - name: fct_ad_clicks
+    description: "One row per valid in-flight ad click (excluding pre-campaign-start clicks)."
+    columns:
+      - name: click_id
+        tests:
+          - unique
+          - not_null
+      - name: campaign_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_campaign')
+              field: campaign_id
+      - name: restaurant_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_restaurant')
+              field: restaurant_id
+
+  - name: fct_ad_delivery
+    description: "One row per campaign and day combining impressions, clicks, actual spend, and budget-capped spend."
+    columns:
+      - name: campaign_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_campaign')
+              field: campaign_id
+      - name: date
+        tests:
+          - not_null
+
+  - name: fct_sessions
+    description: "One row per city, day, platform, and app version."
+    columns:
+      - name: city
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Bengaluru', 'Hyderabad', 'Pune', 'Chennai', 'Mumbai', 'Delhi', 'Kolkata', 'Ahmedabad', 'Jaipur']
+      - name: date
+        tests:
+          - not_null
