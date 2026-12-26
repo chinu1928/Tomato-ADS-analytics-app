@@ -1,0 +1,125 @@
+version: 1
+project: Tomato Boost Ads Analytics
+currency: INR
+timezone: Asia/Kolkata (IST)
+metrics:
+- name: gmv
+  label: GMV (Gross Merchandise Value)
+  definition: Item value of delivered orders, before discount, without delivery fee.
+  formula: SUM(items_value_inr) FROM fct_orders WHERE is_delivered = TRUE
+  table: fct_orders
+  reason: Measures true restaurant food sales generated on the platform without distortion
+    from delivery fees, platform promos, or unfulfilled cancelled/failed order attempts.
+  baseline_value_inr: 440228493.0
+  alternatives:
+  - choice: Net order value of delivered orders (items + delivery_fee - discount)
+    value_inr: 438146397.0
+  - choice: All order attempts including cancelled and payment_failed
+    value_inr: 466038637.0
+- name: ad_spend
+  label: Ad Spend
+  definition: Sum of click cost for valid in-flight ad clicks.
+  formula: SUM(spend_inr) FROM fct_ad_delivery
+  table: fct_ad_delivery
+  reason: Boost runs on a cost-per-click (CPC) billing model; summing valid in-flight
+    clicks reflects actual advertiser charges while excluding pre-campaign-start leakage.
+  baseline_value_inr: 7770833.48
+  alternatives:
+  - choice: Budget-capped daily spend (LEAST(daily_spend, daily_budget_inr))
+    value_inr: 7701745.65
+- name: ctr
+  label: CTR (Click-Through Rate)
+  definition: Clicks divided by viewable impressions.
+  formula: SUM(clicks) / NULLIF(SUM(viewable_impressions), 0) FROM fct_ad_delivery
+  table: fct_ad_delivery
+  reason: Users can only click ads that actually entered their viewport; using viewable
+    impressions avoids penalizing ad creative for below-the-fold unviewed renders.
+  baseline_value: 0.035226
+  alternatives:
+  - choice: Clicks divided by total served impressions
+    value: 0.022927
+- name: attributed_order
+  label: Attributed Order
+  definition: Delivered order by the same customer at the same restaurant within 24
+    hours of a click; last click wins.
+  formula: COUNT(*) FROM fct_orders WHERE is_delivered = TRUE AND is_ad_attributed_24h
+    = TRUE
+  table: fct_orders
+  reason: Food delivery is an immediate, high-intent purchase; a 24-hour same-restaurant
+    last-click window captures same-day meal decisions without over-crediting organic
+    repeat orders days later.
+  baseline_value: 42014
+  alternatives:
+  - choice: 1-hour post-click attribution window
+    value: 1749
+  - choice: 7-day (168-hour) post-click attribution window
+    value: 50726
+- name: conversion_rate
+  label: Click-to-Order Conversion Rate (CVR)
+  definition: Attributed delivered orders divided by valid ad clicks.
+  formula: COUNT(CASE WHEN is_delivered AND is_ad_attributed_24h THEN 1 END) / NULLIF((SELECT
+    COUNT(*) FROM fct_ad_clicks), 0)
+  table: fct_orders / fct_ad_clicks
+  reason: Measures how effectively Boost ad clicks convert into completed food orders
+    under the standardized 24-hour attribution rule.
+  baseline_value: 0.052223
+  alternatives:
+  - choice: 1-hour attribution window CVR
+    value: 0.002174
+  - choice: 7-day attribution window CVR
+    value: 0.063052
+- name: roas
+  label: ROAS (Return on Ad Spend)
+  definition: Attributed delivered GMV (24-hour window) divided by ad spend.
+  formula: SUM(CASE WHEN is_delivered AND is_ad_attributed_24h THEN items_value_inr
+    ELSE 0 END) / NULLIF((SELECT SUM(spend_inr) FROM fct_ad_delivery), 0)
+  table: fct_orders / fct_ad_delivery
+  reason: Aligns numerator (24h attributed delivered food GMV) and denominator (CPC
+    ad spend) so restaurant partners see realistic gross return per rupee spent.
+  baseline_value: 3.1138
+  alternatives:
+  - choice: 1-hour post-click attribution window
+    roas: 0.1293
+    attributed_gmv_inr: 1004887.0
+  - choice: 24-hour post-click attribution window (Canonical)
+    roas: 3.1138
+    attributed_gmv_inr: 24197007.0
+  - choice: 7-day post-click attribution window
+    roas: 3.7637
+    attributed_gmv_inr: 29247342.0
+  - choice: 24-hour window using net order value instead of items GMV
+    roas: 3.0996
+- name: incremental_roas
+  label: Incremental ROAS (iROAS)
+  definition: Causal incremental GMV caused by Boost divided by ad spend.
+  formula: (Observed_Post_Launch_GMV - Counterfactual_Baseline_GMV) / NULLIF(SUM(spend_inr),
+    0)
+  table: fct_orders / fct_ad_delivery / dim_city_day
+  reason: Last-click ROAS includes organic orders from loyal customers who would have
+    ordered anyway; causal difference-in-differences across staggered city launch
+    dates (June 1 vs July 27) isolates true net-new GMV.
+  methodology_note: 'Estimated in Step 8 causal analysis using staggered city rollout
+    (Wave 1: 2026-06-01; Wave 2: 2026-07-27), controlling for rain, festivals, and
+    organic baseline trends.'
+- name: active_campaign
+  label: Active Campaign
+  definition: Date is within campaign start_date and end_date, with served impressions
+    > 0 that day.
+  formula: date >= start_date AND (end_date IS NULL OR date <= end_date) AND impressions
+    > 0
+  table: fct_ad_delivery / dim_campaign
+  reason: Distinguishes campaigns actually serving ads in the auction from paused,
+    unlaunched, or out-of-budget campaigns that merely sit within scheduled dates.
+  baseline_campaign_days: 30550
+  alternatives:
+  - choice: Scheduled date window only (ignoring whether impressions > 0)
+    campaign_days: 30550
+- name: week
+  label: Calendar Week
+  definition: Monday 00:00 IST to Sunday 23:59 IST; Week 1 starts Monday, 6 April
+    2026.
+  formula: DATE_TRUNC('week', date)::DATE (week_num = ((date - DATE '2026-04-06')
+    // 7) + 1)
+  table: dim_city_day
+  reason: The dataset runs from Monday 2026-04-06 through Sunday 2026-10-04 (182 days
+    = 26 complete Monday-Sunday weeks), eliminating partial-week boundary distortion.
