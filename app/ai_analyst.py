@@ -122,7 +122,7 @@ def validate_and_sanitize_sql(raw_sql: str, max_rows: int = 500) -> str:
 
     return stmt.sql(dialect="duckdb")
 
-def execute_sandboxed_query(sql: str, timeout_sec: float = 5.0):
+def execute_sandboxed_query(sql: str, timeout_sec: float = 10.0):
     con = duckdb.connect(DB_PATH, read_only=True)
     try:
         con.execute("SET enable_external_access = false;")
@@ -213,7 +213,7 @@ RULES:
    - Ad spend = SUM(spend_inr) FROM fct_ad_delivery
    - CTR = SUM(clicks) * 1.0 / NULLIF(SUM(viewable_impressions), 0) FROM fct_ad_delivery
    - Attributed orders = COUNT(*) FROM fct_orders WHERE is_delivered = TRUE AND is_ad_attributed_24h = TRUE
-   - ROAS = attributed delivered GMV / ad spend
+   - ROAS = (SELECT SUM(items_value_inr) FROM fct_orders WHERE is_delivered = TRUE AND is_ad_attributed_24h = TRUE) / NULLIF((SELECT SUM(spend_inr) FROM fct_ad_delivery), 0)  [DO NOT join fct_orders to fct_ad_clicks directly]
    - Week = dataset_week_num (1 to 26, Week 1 starts 2026-04-06) or week_start_date
 6. Return strictly valid JSON with keys:
    - "status": "ok" | "clarify" | "refuse"
@@ -293,7 +293,7 @@ def answer_question(question: str) -> dict:
     raw_sql = llm_out.get("sql", "")
     try:
         safe_sql = validate_and_sanitize_sql(raw_sql, max_rows=500)
-        cols, records = execute_sandboxed_query(safe_sql, timeout_sec=5.0)
+        cols, records = execute_sandboxed_query(safe_sql, timeout_sec=10.0)
     except Exception as e:
         return {"answer": f"Query blocked by safety validation: {e}", "value": None, "sql": "", "rows": [], "chart": None}
 
