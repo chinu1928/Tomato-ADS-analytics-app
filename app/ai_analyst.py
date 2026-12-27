@@ -210,6 +210,12 @@ RULES:
 2. If the user asks to modify/delete/insert/drop data, set status="refuse" and explain politely.
 3. If the user asks to read external files (.csv, .parquet, .env, system paths), set status="refuse" and explain politely.
 4. If the question is ambiguous or underspecified (for example: "which is the best restaurant?" without specifying whether "best" means GMV, ROAS, CTR, orders, or rating), set status="clarify" and ask a concise clarifying question.
+DEFAULTS (these override rule 4: do not ask for clarification when a default settles the meaning):
+- A drop, fall, rise or change in week N means week N compared with week N-1 of this dataset. The data covers only 2026, so never offer a previous year.
+- No time period means the whole dataset.
+- "Orders" means delivered orders, "CTR" uses viewable impressions, "ROAS" means 24-hour attributed ROAS.
+- For "how much did X drop or change", return exactly ONE row. First column: the size of the change in units of X (positive for a drop when asked about a drop). Second column: the percentage change. Then the two weekly values.
+- Still ask when the metric is missing, such as "best restaurant" or "how is Boost doing".
 5. Otherwise, set status="ok" and write ONE valid DuckDB SELECT query using the exact metric formulas from metrics.yml:
    - GMV = SUM(items_value_inr) FROM fct_orders WHERE is_delivered = TRUE
    - Ad spend = SUM(spend_inr) FROM fct_ad_delivery
