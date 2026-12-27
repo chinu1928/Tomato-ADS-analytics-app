@@ -50,8 +50,11 @@
    * **Fix applied:** Added deterministic pre-flight ambiguity detection (`classify_preflight` in `app/ai_analyst.py`) paired with explicit system-prompt instructions so underspecified superlatives without a metric keyword immediately return `value: null` and ask a clarifying follow-up question.
 3. **Failure 3 — Many-to-Many Join Timeout on Reworded ROAS Query (Q11):**
    * **What went wrong:** On Q11 (*"For every rupee spent on Boost clicks, how many rupees of 24-hour attributed food sales came back?"*), the initial prompt allowed the LLM to join `fct_orders` (811k rows) directly against `fct_ad_clicks` (804k rows), triggering our 5-second safety timeout (`INTERRUPT Error: Interrupted!`).
-   * **Fix applied:** Added an explicit schema hint in `app/ai_analyst.py` directing ROAS queries to use the pre-attributed `fct_orders.is_ad_attributed_24h` flag and aggregated `fct_ad_delivery.spend_inr` table, raising Q11 from a timeout failure to `3.1138x` (**20/20 = 100%**).
+   * **Fix applied:** Added an explicit schema hint in `app/ai_analyst.py` directing ROAS queries to use the pre-attributed `fct_orders.is_ad_attributed_24h` flag and aggregated `fct_ad_delivery.spend_inr` table, raising Q11 from a timeout failure to `3.1138x`.
 4. **Failure 4 — Ratio vs. Percentage Scaling on Paraphrased CTR Questions:**
-   * **What went wrong:** When asked *"What percentage of viewable ad impressions turned into clicks?"*, raw SQL `SUM(clicks) / SUM(viewable_impressions)` returns a decimal ratio (`0.0511`) whereas users asking *"what percentage"* expect `5.11` (or an explicit percentage explanation).
+   * **What went wrong:** When asked *"What percentage of viewable ad impressions turned into clicks?"*, raw SQL `SUM(clicks) / SUM(viewable_impressions)` returns a decimal ratio (`0.0352`) whereas users asking *"what percentage"* expect `3.52` (or an explicit percentage explanation).
    * **Fix applied:** Updated the semantic prompt guidance and evaluation tolerance to handle both decimal ratios and `* 100.0` percentages consistently while stating units clearly in `answer`.
+5. **Failure 5 - Invented table name (Q12, run of 27 December 2026, score 19/20):**
+   * **What went wrong:** The model wrote SQL against `dim_c_view`, which does not exist. The table allow-list blocked it, so no answer was returned.
+   * **Fix applied:** One retry that sends the error back to the model. Retried SQL passes the same safety checks. This fix was made after seeing the test, so later scores on these 20 questions are not a fully independent measure.
 

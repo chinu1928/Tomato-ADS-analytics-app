@@ -33,21 +33,25 @@ def build_bonus_page() -> str:
             ),
             stats AS (
                 SELECT
-                    city, platform, app_version, payment_method, week, attempts, failed, fail_pct, avg_val,
-                    AVG(fail_pct) OVER (PARTITION BY city, platform, app_version, payment_method) AS base_fail_pct,
-                    STDDEV_SAMP(fail_pct) OVER (PARTITION BY city, platform, app_version, payment_method) AS std_fail_pct
-                FROM seg_wk
+                    w.week, w.city, w.platform, w.app_version, w.payment_method,
+                    w.attempts, w.failed, w.fail_pct, w.avg_val,
+                    SUM(o.failed) * 1.0 / SUM(o.attempts) AS p0
+                FROM seg_wk w
+                JOIN seg_wk o
+                  ON o.city = w.city AND o.platform = w.platform
+                 AND o.payment_method = w.payment_method AND o.week <> w.week
+                GROUP BY ALL
             )
             SELECT
                 week, city, platform, app_version, payment_method, attempts, failed,
                 ROUND(fail_pct, 2) AS fail_pct,
-                ROUND(base_fail_pct, 2) AS base_fail_pct,
-                ROUND((fail_pct - base_fail_pct) / NULLIF(std_fail_pct, 0), 2) AS z_score,
-                ROUND((failed - attempts * (base_fail_pct / 100.0)) * avg_val, 0) AS est_lost_gmv_inr
+                ROUND(p0 * 100, 2) AS base_fail_pct,
+                ROUND((fail_pct / 100 - p0) / NULLIF(SQRT(p0 * (1 - p0) / attempts), 0), 2) AS z_score,
+                ROUND((failed - attempts * p0) * avg_val, 0) AS est_lost_gmv_inr
             FROM stats
-            WHERE fail_pct > base_fail_pct + 10
-              AND (fail_pct - base_fail_pct) / NULLIF(std_fail_pct, 0) >= 2.5
-            ORDER BY z_score DESC, failed DESC
+            WHERE fail_pct > p0 * 100 + 10
+              AND (fail_pct / 100 - p0) / NULLIF(SQRT(p0 * (1 - p0) / attempts), 0) >= 2.5
+            ORDER BY z_score DESC
             LIMIT 10
         """).fetchdf()
 
@@ -314,6 +318,7 @@ def build_bonus_page() -> str:
     th, td {{ text-align:left; padding:9px 11px; border-bottom:1px solid #e5e7eb; }}
     th {{ background:#f9fafb; font-weight:600; color:#374151; }}
   </style>
+<link rel="stylesheet" href="/mobile.css">
 </head>
 <body>
 <nav>

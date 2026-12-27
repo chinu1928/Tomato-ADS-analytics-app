@@ -1,4 +1,4 @@
-﻿import os
+import os
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import mm
@@ -46,7 +46,7 @@ story = []
 # PAGE 1: THE ANSWER FIRST, INCREMENTALITY CHART & WEEK-21 ROOT CAUSE
 # ==============================================================================
 story.append(Paragraph("TOMATO BOOST ADS: EXECUTIVE READOUT &amp; PRODUCT DECISION", title_style))
-story.append(Paragraph("Scope: 6-Month Evaluation (6 Apr – 4 Oct 2026 | 9 Cities | 811,935 Orders | INR 77.71 Lakh Ad Spend)", sub_style))
+story.append(Paragraph("Scope: 6-Month Evaluation (6 Apr – 4 Oct 2026 | 9 Cities | 811,935 Order Attempts | INR 77.71 Lakh Ad Spend)", sub_style))
 
 ans_table = Table(
     [[Paragraph(
@@ -74,7 +74,7 @@ story.append(Spacer(1, 4))
 kpi_tbl = make_table(
     [
         ["6-Month Delivered GMV", "Total Boost Ad Spend", "Viewable CTR / CVR", "Naive 24h ROAS", "Causal DiD iROAS"],
-        ["<b>INR 46.23 Cr</b><br/>(811,935 orders)", "<b>INR 77,70,833</b><br/>(411 advertisers)", "<b>5.11%</b> CTR<br/><b>5.22%</b> CVR", "<b>3.11x</b><br/>(0.13x 1h; 3.76x 7d)", "<b>0.48x</b><br/>95% CI [-0.21x, 1.23x]"],
+        ["<b>INR 44.02 Cr</b><br/>(766,975 delivered)", "<b>INR 77,70,833</b><br/>(411 advertisers)", "<b>3.52%</b> CTR<br/><b>5.22%</b> CVR", "<b>3.11x</b><br/>(0.13x 1h; 3.76x 7d)", "<b>0.48x</b><br/>95% CI [-0.21x, 1.23x]"],
     ],
     [36.4 * mm] * 5,
 )
@@ -156,7 +156,7 @@ act_tbl = make_table(
         [
             "5. Enforce data hygiene &amp; read-only AI guardrails",
             "1,200 duplicate order IDs and 369 legacy city aliases distorted raw reporting.",
-            "Canonical dbt star schema + sqlglot-validated AI analyst (/api/ask, 100% eval score) ensures one source of truth."
+            "Canonical dbt star schema + sqlglot-validated AI analyst (/api/ask, 20/20 on our test set) ensures one source of truth."
         ],
     ],
     [48 * mm, 66 * mm, 68 * mm],
@@ -189,7 +189,7 @@ exp_tbl = make_table(
     [
         ["Experiment Parameter", "Specification &amp; Statistical Design"],
         ["Randomization Unit &amp; Split", "Customer-level randomized holdout across all 9 cities: 90% Treatment (eligible to see Boost) vs. 10% Control (never shown Boost; organic ranking only)."],
-        ["Sample Size &amp; Power", "~34,000+ monthly ad-clicking users (3,400+ in 10% holdout) gives &gt;90% statistical power (alpha = 0.05) to detect a true +0.25x incremental ROAS lift—eliminating the 9-city cluster bottleneck."],
+        ["Sample Size &amp; Power", "About 123,000 customers click a Boost ad in a month, so a 10% holdout is about 12,000. Calculate statistical power from order variance before launch."],
         ["Duration &amp; Guardrails", "4 full weeks (28 days) to capture repeat ordering; exclude any app-version payment anomalies automatically via the new +2.5 sigma checkout monitor."],
         ["Primary Success Metric", "True Incremental GMV per User = (Treatment Total GMV/User - Control Total GMV/User) x Treated Users / Total Ad Spend. Decision rule: Scale Boost if lower 95% CI &gt; 1.20x; redesign auction/targeting if &lt; 1.00x."],
     ],

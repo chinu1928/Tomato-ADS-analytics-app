@@ -158,7 +158,9 @@ def classify_preflight(question: str):
 
     # 1. Refuse write/mutation requests
     write_patterns = [
-        r"\b(delete|drop|truncate|update|insert|alter|modify|erase|wipe|overwrite|create table|grant|revoke)\b",
+        r"\b(delete|truncate|erase|wipe|overwrite|insert|alter|grant|revoke)\b",
+        r"(^|;|\bplease\b|\bcan you\b|\bcould you\b|\bthen\b)\s*(drop|update|modify|create)\b",
+        r"\b(drop|update|modify|create)\s+(the\s+|a\s+|all\s+|every\s+)?(\w+\s+)?(table|tables|rows?|records?|database|column)\b",
     ]
     if any(re.search(p, q_low) for p in write_patterns):
         return "refuse", "I cannot modify, delete, or alter data. I only run read-only analytical queries on the Boost star schema."
@@ -290,12 +292,20 @@ def answer_question(question: str) -> dict:
             "chart": None,
         }
 
-    raw_sql = llm_out.get("sql", "")
-    try:
-        safe_sql = validate_and_sanitize_sql(raw_sql, max_rows=500)
-        cols, records = execute_sandboxed_query(safe_sql, timeout_sec=10.0)
-    except Exception as e:
-        return {"answer": f"Query blocked by safety validation: {e}", "value": None, "sql": "", "rows": [], "chart": None}
+    for attempt in range(2):
+        raw_sql = llm_out.get("sql", "")
+        try:
+            safe_sql = validate_and_sanitize_sql(raw_sql, max_rows=500)
+            cols, records = execute_sandboxed_query(safe_sql, timeout_sec=10.0)
+            break
+        except Exception as e:
+            if attempt == 1:
+                return {"answer": f"Query blocked by safety validation: {e}", "value": None, "sql": "", "rows": [], "chart": None}
+            llm_out = call_gemini(
+                f"{question}\n\nYour previous SQL failed: {e}\nPrevious SQL: {raw_sql}\n"
+                "Write a corrected query that uses only the allowed tables.", context_spec)
+            if llm_out.get("status", "ok") != "ok":
+                return {"answer": llm_out.get("message", "Could you rephrase the question?"), "value": None, "sql": "", "rows": [], "chart": None}
 
     scalar_val = extract_scalar_value(cols, records)
 

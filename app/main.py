@@ -48,7 +48,7 @@ BASE_STYLE = """
   .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
   @media (max-width:850px) { .grid-2 { grid-template-columns:1fr; } }
 </style>
-<script src="https://plot.ly"></script>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 """
 
 
@@ -189,7 +189,8 @@ def ads_dashboard(city: str = Query("ALL"), cuisine: str = Query("ALL")):
     nav = NAV_HTML.format(ads_bg="#e11d48", rest_bg="transparent")
     html = f"""<!DOCTYPE html>
 <html>
-<head><title>Ads Team Dashboard — Tomato Boost</title>{BASE_STYLE}</head>
+<head><title>Ads Team Dashboard — Tomato Boost</title>{BASE_STYLE}<link rel="stylesheet" href="/mobile.css">
+</head>
 <body>
 {nav}
 <div class="container">
@@ -343,7 +344,8 @@ def restaurant_dashboard(restaurant_id: str = Query("RCHE093")):
     nav = NAV_HTML.format(ads_bg="transparent", rest_bg="#e11d48")
     html = f"""<!DOCTYPE html>
 <html>
-<head><title>Restaurant Boost Summary - {r_info[0]}</title>{BASE_STYLE}</head>
+<head><title>Restaurant Boost Summary - {r_info[0]}</title>{BASE_STYLE}<link rel="stylesheet" href="/mobile.css">
+</head>
 <body>
 {nav}
 <div class="container">
@@ -440,6 +442,7 @@ def ask_page():
     button { background:#e11d48; color:#fff; border:none; padding:10px 18px; border-radius:6px; font-weight:600; cursor:pointer; }
     pre { background:#111827; color:#f9fafb; padding:12px; border-radius:8px; overflow-x:auto; font-size:12px; }
   </style>
+<link rel="stylesheet" href="/mobile.css">
 </head>
 <body>
 <nav>
@@ -502,3 +505,15 @@ from app.bonus_features import build_bonus_page
 @app.get("/bonus", response_class=HTMLResponse)
 def bonus_dashboard():
     return HTMLResponse(content=build_bonus_page())
+
+
+@app.get("/mobile.css")
+def mobile_css():
+    from fastapi.responses import Response
+    css = ("@media (max-width:700px){body *{min-width:0!important}"
+           "table{display:block;overflow-x:auto}"
+           "div[style*=grid],.grid,.kpi-grid,.charts{grid-template-columns:1fr!important}"
+           "select,input,img{max-width:100%!important}"
+           ".grid-2{grid-template-columns:1fr!important}form{flex-wrap:wrap}"
+           "nav{flex-wrap:wrap;gap:8px}}")
+    return Response(content=css, media_type="text/css")
