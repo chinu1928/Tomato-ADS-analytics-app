@@ -1,4 +1,6 @@
 import time
+from concurrent.futures import ThreadPoolExecutor
+import time
 import json
 import os
 import re
@@ -49,6 +51,18 @@ def load_api_key() -> str:
                     break
     return key
 
+def value_hints() -> str:
+    lines = []
+    con = _sandbox().cursor()
+    try:
+        for table, col in [("fct_orders", "status"), ("fct_orders", "platform"), ("fct_orders", "payment_method"),
+                           ("fct_orders", "app_version"), ("dim_restaurant", "city"), ("dim_restaurant", "cuisine")]:
+            values = [r[0] for r in con.execute(f"SELECT DISTINCT {col} FROM {table} ORDER BY 1").fetchall()]
+            lines.append(f"{table}.{col}: {values}")
+    finally:
+        con.close()
+    return "=== EXACT STORED VALUES (case sensitive) ===\n" + "\n".join(lines)
+
 def load_context_specs() -> str:
     metrics_txt = ""
     schema_txt = ""
@@ -58,7 +72,7 @@ def load_context_specs() -> str:
     if os.path.exists(SCHEMA_PATH):
         with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
             schema_txt = f.read()
-    return f"=== METRIC DEFINITIONS (semantic/metrics.yml) ===\n{metrics_txt}\n\n=== TABLE & COLUMN DESCRIPTIONS (schema.yml) ===\n{schema_txt}"
+    return f"=== METRIC DEFINITIONS (semantic/metrics.yml) ===\n{metrics_txt}\n\n{value_hints()}\n\n=== TABLE & COLUMN DESCRIPTIONS (schema.yml) ===\n{schema_txt}"
 
 def validate_and_sanitize_sql(raw_sql: str, max_rows: int = 500) -> str:
     if not raw_sql or not raw_sql.strip():
@@ -76,7 +90,7 @@ def validate_and_sanitize_sql(raw_sql: str, max_rows: int = 500) -> str:
         raise ValueError("Exactly one SQL SELECT statement is permitted.")
 
     stmt = statements[0]
-    if not isinstance(stmt, (exp.Select, exp.Union)):
+    if not isinstance(stmt, (exp.Select, exp.Union, exp.Intersect, exp.Except)):
         raise ValueError("Only read-only SELECT queries are permitted.")
 
     # Walk the entire AST to block mutations, commands, file readers, and unauthorized tables
@@ -215,6 +229,24 @@ def classify_preflight(question: str):
 
     return "ok", ""
 
+_ANSWER_CACHE = {}
+_GEMINI_POOL = ThreadPoolExecutor(max_workers=8)
+
+_MODEL_LIST = []
+_DEAD_MODELS = set()
+
+def candidate_models(client):
+    if not _MODEL_LIST:
+        try:
+            found = [m.name.split("/")[-1] for m in client.models.list()]
+        except Exception:
+            found = []
+        skip = ("image", "audio", "tts", "live", "embed", "robotics", "computer", "omni")
+        _MODEL_LIST.extend(sorted((m for m in found if m.startswith("gemini") and "flash" in m
+                                   and not any(x in m for x in skip)), reverse=True))
+    order = dict.fromkeys(["gemini-3.5-flash-lite"] + _MODEL_LIST)
+    return [m for m in order if m not in _DEAD_MODELS]
+
 def call_gemini(question: str, context_spec: str) -> dict:
     from google import genai
     from google.genai import types
@@ -263,41 +295,54 @@ DEFAULTS (these override rule 4: do not ask for clarification when a default set
 """
 
     last_err = None
-    discovered = []
-    try:
-        for m in client.models.list():
-            m_id = m.name.split("/")[-1]
-            if "gemini" in m_id and "flash" in m_id and "image" not in m_id and "audio" not in m_id:
-                discovered.append(m_id)
-    except Exception:
-        pass
-    models_to_try = list(dict.fromkeys(["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest"] + discovered))
-    for model_name in models_to_try:
+    key = " ".join(question.lower().split())
+    if key in _ANSWER_CACHE:
+        return dict(_ANSWER_CACHE[key])
+    deadline = time.monotonic() + 70
+    first_round = candidate_models(client)[:5]
+    for number, model_name in enumerate(first_round + first_round[:3]):
+        if model_name in _DEAD_MODELS:
+            continue
+        if number == len(first_round):
+            time.sleep(3)  # busy servers often recover within seconds
+        left = deadline - time.monotonic()
+        if left <= 1:
+            break
+        started = time.monotonic()
         try:
-            resp = client.models.generate_content(
+            job = _GEMINI_POOL.submit(
+                client.models.generate_content,
                 model=model_name,
                 contents=system_prompt + "\n\nUser Question: " + question,
-                config=types.GenerateContentConfig(
-                    temperature=0.0,
-                    response_mime_type="application/json",
-                ),
+                config=types.GenerateContentConfig(temperature=0.0, response_mime_type="application/json"),
             )
-            return json.loads(resp.text)
+            out = json.loads(job.result(timeout=min(30, left)).text)
+            if not isinstance(out, dict):
+                raise ValueError("unexpected reply format")
+            print(f"gemini {model_name} answered in {time.monotonic() - started:.1f}s", flush=True)
+            if len(_ANSWER_CACHE) >= 500:
+                _ANSWER_CACHE.clear()
+            _ANSWER_CACHE[key] = out
+            return dict(out)
         except Exception as e:
-            last_err = e
-            continue
+            last_err = f"{type(e).__name__}: {e}"
+            if "NOT_FOUND" in last_err:
+                _DEAD_MODELS.add(model_name)
+            print(f"gemini {model_name} failed after {time.monotonic() - started:.1f}s: {last_err[:200]}", flush=True)
 
     raise RuntimeError(f"Gemini API request failed: {last_err}")
 
 
 def pick_label(question: str, cols: list, records: list):
     q = question.lower().strip()
-    if not records or "how much" in q or "how many" in q:
+    if not records or any(w in q for w in ("how much", "how many", "what share", "what percentage")):
         return None
-    if not (q.startswith("which") or q.startswith("what city") or q.startswith("what cuisine")):
+    asks_for_name = re.search(r"(^|,\s*)(which|who)\b|^(what|name)( is| was)?( the)? "
+                              r"(city|cuisine|restaurant|platform|week|day|campaign|app version|payment method)\b", q)
+    if not asks_for_name:
         return None
     first = records[0]
-    if q.startswith("which week"):
+    if re.search(r"\bwhich week\b|^what( is| was)?( the)? week\b", q):
         return next((first[c] for c in cols if "week" in c.lower() and isinstance(first[c], int)), None)
     text_cols = [c for c in cols if isinstance(first[c], str)]
     if not text_cols:

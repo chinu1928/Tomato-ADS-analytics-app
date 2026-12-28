@@ -1,4 +1,4 @@
-﻿import os
+import os
 import duckdb
 import pandas as pd
 
@@ -329,7 +329,7 @@ def format_answer(q_num, df):
     if q_num == 9:
         r0, r1 = df.iloc[0], df.iloc[1]
         diff = r0['avg_order_value_inr'] - r1['avg_order_value_inr']
-        return f"**Yes — {r0['cohort']}: INR {r0['avg_order_value_inr']:,.2f} vs {r1['cohort']}: INR {r1['avg_order_value_inr']:,.2f}** (diff: INR {diff:+,.2f})"
+        return f"**No meaningful difference: {r0['cohort']}: INR {r0['avg_order_value_inr']:,.2f} vs {r1['cohort']}: INR {r1['avg_order_value_inr']:,.2f}** (diff: INR {diff:+,.2f})"
     if q_num == 10:
         return f"**Week {int(r['dataset_week_num'])} ({str(r['week_start_date'])[:10]})** at **INR {r['kolkata_gmv_inr']:,.2f}** — fell by **INR {abs(r['wow_change_inr']):,.2f} ({r['wow_change_pct']:.2f}%)** vs prior week"
     if q_num == 11:

@@ -1,6 +1,6 @@
 # Root-Cause Analysis: The Week 21 GMV Dip (`docs/week21_root_cause.md`)
 
-> **Executive Summary:** While all-India GMV grew slightly in Week 21 (+0.67%), **Kolkata GMV dropped by 20.91% (-INR 396,176.00)**, masking broader platform growth. Multiplicative funnel decomposition proves that user traffic (`sessions`), purchase intent (`attempts per session`), and basket size (`AOV`) were completely normalâ€”the entire drop came from **checkout success rate collapsing from 94.92% to 77.59%**. Drilling down isolates a **critical payment bug on Android `7.4.0` + `UPI` in Kolkata**, where **64.47% of UPI payment attempts failed** (606 of 940 attempts), costing approximately **INR 321,312.23 (~INR 3.21 lakh)** in lost GMV.
+> **Executive Summary:** While all-India GMV grew slightly in Week 21 (+0.67%), **Kolkata GMV dropped by 20.91% (-INR 396,176.00)**, masking broader platform growth. Multiplicative funnel decomposition proves that user traffic (`sessions`), purchase intent (`attempts per session`), and basket size (`AOV`) were completely normal—the entire drop came from **checkout success rate collapsing from 94.92% to 77.59%**. Drilling down isolates a **critical payment bug on Android `7.4.0` + `UPI` in Kolkata**, where **64.47% of UPI payment attempts failed** (606 of 940 attempts), costing approximately **INR 321,312.23 (~INR 3.21 lakh)** in lost GMV.
 
 ---
 
@@ -46,7 +46,7 @@ Top failure segments in Kolkata during Week 21:
 | Kolkata | 21 | android | 7.3.5 | upi | 323 | 308.0 | 4.0 | 1.24 | 95.36 | 166002.0 | 537.3 |
 | Kolkata | 21 | android | 7.4.0 | card | 162 | 148.0 | 4.0 | 2.47 | 91.36 | 85396.0 | 576.71 |
 | Kolkata | 21 | ios | 7.3.4 | card | 121 | 111.0 | 2.0 | 1.65 | 91.74 | 61862.0 | 549.66 |
-| Kolkata | 21 | ios | 7.3.4 | cod | 118 | 109.0 | 2.0 | 1.69 | 92.37 | 59029.0 | 528.25 |
+| Kolkata | 21 | web | web | upi | 184 | 179.0 | 2.0 | 1.09 | 97.28 | 93698.0 | 521.67 |
 
 ### Timeline of the Android `7.4.0` + `UPI` Bug in Kolkata (Weeks 18-23)
 | week | week_start | city | attempts | payment_failed | pay_fail_pct | success_pct | avg_attempt_val_inr |
@@ -74,6 +74,5 @@ Top failure segments in Kolkata during Week 21:
 | 21 | Mumbai | 60.8 | 3.0 | 1.0 | Raksha Bandhan |
 
 1. **Traffic & App Engagement (Ruled Out):** Kolkata sessions changed by only **-1.43%** and order attempts per session remained steady (0.1798 vs 0.1792). Users opened the app and tried to order at normal rates.
-2. **Weather / Rain (Ruled Out):** Although Kolkata experienced heavier monsoon rainfall in Week 21 (240.7 mm vs. 90.8 mm in Week 20), user sessions (-1.43%) and order attempts per session (+0.33%) remained completely normal—and weather cannot cause a 64.47% payment rejection isolated strictly to Android 7.4.0 + UPI while iOS, Web, and non-UPI methods succeeded normally.
+2. **Weather / Rain (Ruled Out):** Kolkata rainfall was much higher in Week 21 (240.7 mm vs. 90.8 mm in Week 20), but sessions (-1.43%) and order attempts per session (+0.33%) stayed normal, and failures were concentrated in Android 7.4.0 + UPI.
 3. **Festivals / Holidays (Ruled Out):** Neither Week 20 nor Week 21 had a festival distortion in Kolkata that could explain checkout payment rejections.
-

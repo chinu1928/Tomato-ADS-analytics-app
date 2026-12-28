@@ -267,7 +267,7 @@ Top failure segments in Kolkata during Week 21:
 {df_to_md(env_check)}
 
 1. **Traffic & App Engagement (Ruled Out):** Kolkata sessions changed by only **{(kol_21['sessions']-kol_20['sessions'])/kol_20['sessions']*100:+.2f}%** and order attempts per session remained steady ({kol_21['attempts_per_session']:.4f} vs {kol_20['attempts_per_session']:.4f}). Users opened the app and tried to order at normal rates.
-2. **Weather / Rain (Ruled Out):** Kolkata recorded **lower rainfall in Week 21** than in Week 20 (and normal rain in other cities did not trigger payment failures).
+2. **Weather / Rain (Ruled Out):** Kolkata rainfall was much higher in Week 21 (240.7 mm vs. 90.8 mm in Week 20), but sessions (-1.43%) and order attempts per session (+0.33%) stayed normal, and failures were concentrated in Android 7.4.0 + UPI.
 3. **Festivals / Holidays (Ruled Out):** Neither Week 20 nor Week 21 had a festival distortion in Kolkata that could explain checkout payment rejections.
 """
 

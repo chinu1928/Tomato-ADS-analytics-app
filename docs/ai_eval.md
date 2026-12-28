@@ -24,7 +24,7 @@
 | 6 | Hard | How many delivered orders happened on rainy days (where rain_mm > 0)? | 241355 | `241355` | **PASS** | Matched 241355 (got 241355) |
 | 7 | Hard | What was total delivered GMV on weekends across all cities? | 148299136.0 | `148299136.0` | **PASS** | Matched 148299136.0 (got 148299136.0) |
 | 8 | Hard | How much total ad spend did restaurant RCHE093 incur? | 40734.36 | `40734.360000000015` | **PASS** | Matched 40734.36 (got 40734.360000000015) |
-| 9 | Reworded | What percentage of viewable ad impressions turned into clicks? | 3.5226 | `0.035225726355354904` | **PASS** | Matched 3.5226% (got 0.035225726355354904) |
+| 9 | Reworded | What percentage of viewable ad impressions turned into clicks? | 3.5226 | `3.5225726355354907` | **PASS** | Matched 3.5226% (got 3.5225726355354907) |
 | 10 | Reworded | How many completed food orders followed within a day of tapping a Boost ad at the same restaurant? | 42014 | `42014` | **PASS** | Matched 42014 (got 42014) |
 | 11 | Reworded | For every rupee spent on Boost clicks, how many rupees of 24-hour attributed food sales came back? | 3.1138 | `3.113823898334275` | **PASS** | Matched 3.1138 (got 3.113823898334275) |
 | 12 | Reworded | How many unique eateries actively served at least one Boost impression during their scheduled campaign dates? | 411 | `411` | **PASS** | Matched 411 (got 411) |
