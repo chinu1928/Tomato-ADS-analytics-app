@@ -19,6 +19,10 @@ Comparing the **4 early cities** (`Bengaluru`, `Hyderabad`, `Pune`, `Chennai`; l
 
 ---
 
+**Incremental orders (4 early cities, weeks 9-16):** 1,891 (95% permutation CI -85 to 3,909, p = 0.095), against 106,084 delivered orders. The range includes zero.
+
+Query and code: `analysis/incremental_orders.py`.
+
 ## 2. Parallel Trends Check (Weekly Gap Plot)
 * **Pre-Launch Stability (Weeks 1-8):** Prior to 1 June, the weekly GMV gap between Early 4 and Late 5 cities fluctuates flatly around a mean of **INR 19,026.20** (std dev **INR 17,035.93**) with no upward drift, supporting parallel trends (`docs/figures/parallel_trends.png`).
 

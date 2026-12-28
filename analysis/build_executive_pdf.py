@@ -53,7 +53,7 @@ ans_table = Table(
         "<b>THE ANSWER FIRST — WHAT IS TRUE ABOUT BOOST:</b><br/>"
         "Sales quotes a <b>3.11x naive ROAS</b> (INR 2.42 Cr 24h attributed GMV / INR 77.71 lakh ad spend), but causal analysis proves "
         "most of those orders would have happened organically. Across the 1 June Wave 1 launch (4 early vs. 5 late cities), "
-        "Difference-in-Differences estimates an <b>Incremental ROAS of 0.48x</b> (95% CI: <b>[-0.21x, 1.23x]</b>; Synthetic Control: <b>0.49x</b>). "
+        "Difference-in-Differences estimates an <b>Incremental ROAS of 0.48x</b> (95% CI: <b>[-0.21x, 1.23x]</b>; Synthetic Control: <b>0.49x</b>), or 1,891 incremental orders (95% CI -85 to 3,909). "
         "Because the interval spans zero, <b>net-new GMV lift is statistically unproven</b> (inconclusive, not proof of zero). Meanwhile, "
         "the Week 21 dip was <b>not an ads failure</b>—it was a <b>64.47% UPI payment failure bug on Android 7.4.0 in Kolkata</b> costing ~<b>INR 3.21 lakh</b>.",
         callout_style,

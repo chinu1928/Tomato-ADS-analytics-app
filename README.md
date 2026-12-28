@@ -128,7 +128,7 @@ uvicorn app.main:app --reload
 | 6 | What is the ROAS of Boost the way sales measures it? | **3.11x** (INR 24,197,007.00 / INR 7,770,833.48) |
 | 7 | Which city has the highest CTR? | **Ahmedabad** (5.11% viewable CTR; 3.33% served CTR) |
 | 8 | Which cuisine converts clicks to orders best? | **Pizza** (5.94% click-to-order conversion) |
-| 9 | After launch, is the average order value different at restaurants that ran Boost? | **Yes — Ran Boost: INR 573.55 vs Did Not Run Boost: INR 573.92** (diff: INR -0.37) |
+| 9 | After launch, is the average order value different at restaurants that ran Boost? | **No meaningful difference: Ran Boost: INR 573.55 vs Did Not Run Boost: INR 573.92** (diff: INR -0.37) |
 | 10 | Which week had the lowest GMV in Kolkata, and by how much did it fall? | **Week 21 (2026-08-24)** at **INR 1,498,844.00** — fell by **INR 396,176.00 (-20.91%)** vs prior week |
 | 11 | What share of orders were cancelled, and what share failed at payment? | **3.95% cancelled** and **1.59% payment failed** |
 | 12 | Which restaurant spent the most on Boost, and how much? | **Che Street Food Kitchen 93 (RCHE093, Chennai)** — **INR 40,734.36** |
@@ -137,6 +137,10 @@ uvicorn app.main:app --reload
 | 15 | How many distinct customers clicked an ad and then ordered from that restaurant? | **34,360 distinct customers** within 24h (42,945 anytime post-click) |
 
 ---
+
+**Incremental orders (4 early cities, weeks 9-16):** 1,891 (95% permutation CI -85 to 3,909, p = 0.095), against 106,084 delivered orders. The range includes zero.
+
+Query and code: `analysis/incremental_orders.py`.
 
 ## 5. Causal Incrementality Method & Findings (`docs/causal_analysis.md`)
 * **Identification Strategy:** Exploited the staggered rollout of Boost—**4 Early Cities** (`Bengaluru`, `Hyderabad`, `Pune`, `Chennai`) launched on **1 June 2026 (Week 9)** while **5 Late Cities** (`Mumbai`, `Delhi`, `Kolkata`, `Ahmedabad`, `Jaipur`) remained unlaunched until **27 July 2026 (Week 17)**.

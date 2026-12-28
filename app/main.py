@@ -485,6 +485,13 @@ async function runAsk() {
   document.getElementById('sqlText').innerText = data.sql || '(No SQL executed)';
   const box = document.getElementById('chartBox');
   box.innerHTML = '';
+  if (data.value !== null && data.value !== undefined && !(data.chart && data.chart.x && data.chart.x.length > 1)) {
+    const d = document.createElement('div');
+    d.id = 'kpiCard';
+    d.style.cssText = 'font-size:40px;font-weight:700;color:#e11d48;padding:16px 0';
+    d.textContent = typeof data.value === 'number' ? data.value.toLocaleString('en-IN', {maximumFractionDigits: 4}) : data.value;
+    box.appendChild(d);
+  }
   if (data.chart && data.chart.x && data.chart.x.length > 1) {
     const maxV = Math.max(...data.chart.y.map(Number), 1);
     box.innerHTML = data.chart.x.slice(0, 12).map((lbl, i) => {
