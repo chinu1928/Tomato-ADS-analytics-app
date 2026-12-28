@@ -175,7 +175,7 @@ story.append(act_tbl)
 story.append(Paragraph("4. Key Risks &amp; Mitigations", h2_style))
 story.append(Paragraph(
     "• <b>Short-Term Ad Revenue Dip (Sales Pushback):</b> Replacing '3x ROAS' claims with transparent 'not all extra orders' wording and "
-    "refunding INR 72.6k may slow near-term Boost bookings by 10–15% (~INR 8–12L/half-year). <i>Mitigation:</i> Pair transparency with hard budget caps "
+    "refunding INR 72.6k may, we assume, slow near-term Boost bookings by 10–15% (~INR 8–12L/half-year). <i>Mitigation:</i> Pair transparency with hard budget caps "
     "and discounted new-customer acquisition credits so high-LTV advertisers retain budgets.<br/>"
     "• <b>Attribution Window Manipulation:</b> Switching from 1h (0.13x ROAS) to 7d (3.76x ROAS) inflates reported ROAS by 29x without adding a single "
     "real order. <i>Mitigation:</i> Lock 24h last-click as the canonical reporting standard in semantic/metrics.yml.<br/>"

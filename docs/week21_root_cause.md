@@ -1,4 +1,4 @@
-﻿# Root-Cause Analysis: The Week 21 GMV Dip (`docs/week21_root_cause.md`)
+# Root-Cause Analysis: The Week 21 GMV Dip (`docs/week21_root_cause.md`)
 
 > **Executive Summary:** While all-India GMV grew slightly in Week 21 (+0.67%), **Kolkata GMV dropped by 20.91% (-INR 396,176.00)**, masking broader platform growth. Multiplicative funnel decomposition proves that user traffic (`sessions`), purchase intent (`attempts per session`), and basket size (`AOV`) were completely normalâ€”the entire drop came from **checkout success rate collapsing from 94.92% to 77.59%**. Drilling down isolates a **critical payment bug on Android `7.4.0` + `UPI` in Kolkata**, where **64.47% of UPI payment attempts failed** (606 of 940 attempts), costing approximately **INR 321,312.23 (~INR 3.21 lakh)** in lost GMV.
 
@@ -30,7 +30,7 @@ Using the identity GMV = Sessions x (Order Attempts / Sessions) x (Delivered Ord
 | Mumbai | 1663036.0 | 1825199.0 | 9.75 | 7.07 | 0.1794 | 0.1804 | 94.54 | 94.59 | 545.62 | 555.79 |
 | Pune | 1932017.0 | 2134812.0 | 10.5 | 7.8 | 0.1807 | 0.1797 | 93.51 | 94.84 | 600.94 | 610.82 |
 
-* **Key Takeaway:** Every other city saw normal single-digit GMV fluctuations in Week 21 (-2.6% to +7.7%). Only **Kolkata** suffered a sharp contraction (-20.91%), dragging down all-India net growth.
+* **Key Takeaway:** Every other city saw ordinary GMV movements in Week 21 (-3.8% to +10.5%). Only **Kolkata** suffered a sharp contraction (-20.91%), dragging down all-India net growth.
 
 ---
 

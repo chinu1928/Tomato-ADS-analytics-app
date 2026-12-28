@@ -62,6 +62,10 @@ def ads_dashboard(city: str = Query("ALL"), cuisine: str = Query("ALL")):
     con = get_con()
     cities = [r[0] for r in con.execute("SELECT DISTINCT city FROM main.dim_restaurant ORDER BY 1").fetchall()]
     cuisines = [r[0] for r in con.execute("SELECT DISTINCT cuisine FROM main.dim_restaurant ORDER BY 1").fetchall()]
+    if city not in cities:
+        city = "ALL"
+    if cuisine not in cuisines:
+        cuisine = "ALL"
 
     where_clauses = ["1=1"]
     params = []
@@ -424,7 +428,7 @@ def api_ask(payload: AskRequest):
     try:
         return answer_question(payload.question)
     except Exception as e:
-        return {"answer": f"The AI service is temporarily unavailable: {e}", "value": None, "sql": "", "rows": [], "chart": None}
+        return {"answer": "The AI service is temporarily unavailable. Please try again in a minute.", "value": None, "sql": "", "rows": [], "chart": None}
 
 @app.get("/ask", response_class=HTMLResponse)
 def ask_page():
@@ -524,3 +528,27 @@ def mobile_css():
            ".grid-2{grid-template-columns:1fr!important}form{flex-wrap:wrap}"
            "nav{flex-wrap:wrap;gap:8px}}")
     return Response(content=css, media_type="text/css")
+
+
+# The data never changes while the app runs, so each dashboard view is built once, one at a time
+import asyncio
+from fastapi.responses import Response as _Response
+_PAGES = {}
+_PAGE_LOCK = asyncio.Lock()
+
+@app.middleware("http")
+async def page_cache(request, call_next):
+    if request.method != "GET" or request.url.path not in ("/ads", "/restaurant", "/bonus"):
+        return await call_next(request)
+    key = request.url.path + "?" + request.url.query
+    async with _PAGE_LOCK:
+        body = _PAGES.get(key)
+        if body is None:
+            res = await call_next(request)
+            body = b"".join([chunk async for chunk in res.body_iterator])
+            if res.status_code != 200:
+                return _Response(body, res.status_code, media_type="text/html")
+            if len(_PAGES) >= 200:
+                _PAGES.clear()
+            _PAGES[key] = body
+    return _Response(body, media_type="text/html")

@@ -1,4 +1,4 @@
-﻿import os
+import os
 import duckdb
 import numpy as np
 import pandas as pd
@@ -243,7 +243,7 @@ Using the identity GMV = Sessions x (Order Attempts / Sessions) x (Delivered Ord
 ## 2. City-Level Comparison (Why All-India Looked Flat)
 {df_to_md(city_summary.reset_index())}
 
-* **Key Takeaway:** Every other city saw normal single-digit GMV fluctuations in Week 21 (-2.6% to +7.7%). Only **Kolkata** suffered a sharp contraction (-20.91%), dragging down all-India net growth.
+* **Key Takeaway:** Every other city saw ordinary GMV movements in Week 21 (-3.8% to +10.5%). Only **Kolkata** suffered a sharp contraction (-20.91%), dragging down all-India net growth.
 
 ---
 

@@ -138,11 +138,11 @@ uvicorn app.main:app --reload
 
 ---
 
+## 5. Causal Incrementality Method & Findings (`docs/causal_analysis.md`)
 **Incremental orders (4 early cities, weeks 9-16):** 1,891 (95% permutation CI -85 to 3,909, p = 0.095), against 106,084 delivered orders. The range includes zero.
 
 Query and code: `analysis/incremental_orders.py`.
 
-## 5. Causal Incrementality Method & Findings (`docs/causal_analysis.md`)
 * **Identification Strategy:** Exploited the staggered rollout of Boost—**4 Early Cities** (`Bengaluru`, `Hyderabad`, `Pune`, `Chennai`) launched on **1 June 2026 (Week 9)** while **5 Late Cities** (`Mumbai`, `Delhi`, `Kolkata`, `Ahmedabad`, `Jaipur`) remained unlaunched until **27 July 2026 (Week 17)**.
 * **Difference-in-Differences (Weeks 1–8 vs. Weeks 9–16):** Estimates **+INR 28,823.37 / city-week** (`INR 922,347.80` across 32 city-weeks ÷ `INR 1,904,663.64` early-city spend) = **0.48x Incremental ROAS** (TWFE with rain & festival controls: **0.56x**), compared with **2.97x naive 24h ROAS** in the same cities/weeks.
 * **Validation & Inference:**

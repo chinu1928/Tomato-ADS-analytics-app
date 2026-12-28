@@ -29,7 +29,7 @@ FORBIDDEN_FUNCTIONS = {
     "read_json", "read_json_auto", "read_ndjson", "read_ndjson_auto",
     "read_text", "read_blob", "glob", "sqlite_scan", "sqlite_attach",
     "postgres_scan", "mysql_scan", "duckdb_secrets", "duckdb_settings",
-    "duckdb_databases", "duckdb_extensions", "pg_read_file", "getenv", "current_setting",
+    "duckdb_databases", "duckdb_extensions", "pg_read_file", "getenv", "current_setting", "repeat", "lpad", "rpad", "version",
 }
 
 FORBIDDEN_NODE_TYPES = (
@@ -122,11 +122,26 @@ def validate_and_sanitize_sql(raw_sql: str, max_rows: int = 500) -> str:
 
     return stmt.sql(dialect="duckdb")
 
-def execute_sandboxed_query(sql: str, timeout_sec: float = 10.0):
-    con = duckdb.connect(DB_PATH, read_only=True)
+_SANDBOX = None
+_SANDBOX_LOCK = threading.Lock()
+_QUERY_LOCK = threading.Lock()
+
+def _sandbox():
+    global _SANDBOX
+    with _SANDBOX_LOCK:
+        if _SANDBOX is None:
+            import shutil, tempfile
+            path = os.path.join(tempfile.mkdtemp(), "ai_sandbox.duckdb")
+            shutil.copyfile(DB_PATH, path)
+            con = duckdb.connect(path, read_only=True, config={
+                "enable_external_access": False, "memory_limit": "200MB", "threads": 2})
+            con.execute("SET lock_configuration = true")
+            _SANDBOX = con
+    return _SANDBOX
+
+def _run_query(sql: str, timeout_sec: float = 10.0):
+    con = _sandbox().cursor()
     try:
-        con.execute("SET enable_external_access = false;")
-        con.execute("SET lock_configuration = true;")
 
         timer = threading.Timer(timeout_sec, con.interrupt)
         timer.start()
@@ -145,6 +160,8 @@ def execute_sandboxed_query(sql: str, timeout_sec: float = 10.0):
                     rec[c] = val.isoformat()
                 elif type(val).__name__ == "Decimal":
                     rec[c] = float(val)
+                elif isinstance(val, float) and (val != val or abs(val) == float("inf")):
+                    rec[c] = None
                 elif isinstance(val, (int, float, bool)) or val is None:
                     rec[c] = val
                 else:
@@ -153,6 +170,10 @@ def execute_sandboxed_query(sql: str, timeout_sec: float = 10.0):
         return cols, records
     finally:
         con.close()
+
+def execute_sandboxed_query(sql: str, timeout_sec: float = 10.0):
+    with _QUERY_LOCK:
+        return _run_query(sql, timeout_sec)
 
 def classify_preflight(question: str):
     q = question.strip()
@@ -164,7 +185,7 @@ def classify_preflight(question: str):
         r"(^|;|\bplease\b|\bcan you\b|\bcould you\b|\bthen\b)\s*(drop|update|modify|create)\b",
         r"\b(drop|update|modify|create)\s+(the\s+|a\s+|all\s+|every\s+)?(\w+\s+)?(table|tables|rows?|records?|database|column)\b",
     ]
-    write_patterns.append(r"^\s*(please\s+|can you\s+|could you\s+)?(remove|reset|rename|mark|set)\b")
+    write_patterns.append(r"^\s*(please\s+|can you\s+|could you\s+)?(remove\b|reset\b|rename\b|set\s+(the|all|every|each)\b|mark\s+(all|every|each)\b)")
     write_patterns.append(r"^\s*(please\s+|can you\s+|could you\s+)?(add\s+(a|an|new)\b|change\s+(the|all|every)\b)")
     if any(re.search(p, q_low) for p in write_patterns):
         return "refuse", "I cannot modify, delete, or alter data. I only run read-only analytical queries on the Boost star schema."
@@ -314,7 +335,7 @@ def answer_question(question: str) -> dict:
 
     if status in ("refuse", "clarify"):
         return {
-            "answer": llm_out.get("message", "Could you clarify which metric and scope you would like to analyze?"),
+            "answer": (llm_out.get("message") or "Could you clarify which metric and scope you would like to analyze?"),
             "value": None,
             "sql": "",
             "rows": [],
@@ -334,7 +355,7 @@ def answer_question(question: str) -> dict:
                 f"{question}\n\nYour previous SQL failed: {e}\nPrevious SQL: {raw_sql}\n"
                 "Write a corrected query that uses only the allowed tables.", context_spec)
             if llm_out.get("status", "ok") != "ok":
-                return {"answer": llm_out.get("message", "Could you rephrase the question?"), "value": None, "sql": "", "rows": [], "chart": None}
+                return {"answer": llm_out.get("message") or "Could you rephrase the question?", "value": None, "sql": "", "rows": [], "chart": None}
 
     label = pick_label(question, cols, records)
     scalar_val = label if label is not None else extract_scalar_value(cols, records)
@@ -358,6 +379,13 @@ def answer_question(question: str) -> dict:
     y_col = llm_out.get("y_col", "")
     if len(records) > 1 and chart_type in ("bar", "line") and x_col in cols and y_col in cols:
         chart_spec = {"type": chart_type, "x": [r[x_col] for r in records], "y": [r[y_col] for r in records], "x_label": x_col, "y_label": y_col}
+    # chart fallback
+    if chart_spec is None and 1 < len(records) <= 50:
+        label_col = next((c for c in cols if isinstance(records[0][c], str)), None)
+        value_col = next((c for c in cols if type(records[0][c]) in (int, float)), None)
+        if label_col and value_col:
+            chart_spec = {"type": "bar", "x": [r[label_col] for r in records],
+                          "y": [r[value_col] for r in records], "x_label": label_col, "y_label": value_col}
 
     return {"answer": ans_text, "value": scalar_val, "sql": safe_sql, "rows": records, "chart": chart_spec}
 
