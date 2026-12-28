@@ -143,6 +143,8 @@ def execute_sandboxed_query(sql: str, timeout_sec: float = 10.0):
             for c, val in zip(cols, r):
                 if hasattr(val, "isoformat"):
                     rec[c] = val.isoformat()
+                elif type(val).__name__ == "Decimal":
+                    rec[c] = float(val)
                 elif isinstance(val, (int, float, bool)) or val is None:
                     rec[c] = val
                 else:
@@ -214,7 +216,12 @@ DEFAULTS (these override rule 4: do not ask for clarification when a default set
 - A drop, fall, rise or change in week N means week N compared with week N-1 of this dataset. The data covers only 2026, so never offer a previous year.
 - No time period means the whole dataset.
 - "Orders" means delivered orders, "CTR" uses viewable impressions, "ROAS" means 24-hour attributed ROAS.
-- For "how much did X drop or change", return exactly ONE row. First column: the size of the change in units of X (positive for a drop when asked about a drop). Second column: the percentage change. Then the two weekly values.
+- "Converts clicks to orders" means click-to-order conversion rate: 24-hour attributed delivered orders divided by valid clicks. Do not ask.
+- "Order value" or "average order value" means AVG(items_value_inr) of delivered orders. "After launch" means dim_city_day.is_boost_live is true for that city and date (join on city and order_date = date). "Restaurants that ran Boost" have ad delivery with impressions above 0; compare them with all other restaurants. Return ONE row: difference (ran minus not), then both averages.
+- "Lowest (or highest) week" means over all weeks in the dataset, and "by how much did it fall" means compared with the week before that week. Return ONE row: fall amount as a positive number, fall percentage, week number, GMV. Do not ask.
+- "How did X change" between two periods: return ONE row. First column: signed percentage change, POSITIVE when X rose and negative when it fell. Then the signed amount and both values. Never label a rise as a drop.
+- "How much did X drop" or "by how much did X fall": return ONE row. First column: the size of the fall as a positive number in units of X. Second column: the percentage.
+- For "which ..." questions, select the name column (city, cuisine, restaurant name) first, then the metric.
 - Still ask when the metric is missing, such as "best restaurant" or "how is Boost doing".
 5. Otherwise, set status="ok" and write ONE valid DuckDB SELECT query using the exact metric formulas from metrics.yml:
    - GMV = SUM(items_value_inr) FROM fct_orders WHERE is_delivered = TRUE
@@ -259,6 +266,20 @@ DEFAULTS (these override rule 4: do not ask for clarification when a default set
 
     raise RuntimeError(f"Gemini API request failed: {last_err}")
 
+
+def pick_label(question: str, cols: list, records: list):
+    q = question.lower().strip()
+    if not records or "how much" in q or "how many" in q:
+        return None
+    if not (q.startswith("which") or q.startswith("what city") or q.startswith("what cuisine")):
+        return None
+    first = records[0]
+    if q.startswith("which week"):
+        return next((first[c] for c in cols if "week" in c.lower() and isinstance(first[c], int)), None)
+    text_cols = [c for c in cols if isinstance(first[c], str)]
+    if not text_cols:
+        return None
+    return first[next((c for c in text_cols if "name" in c.lower()), text_cols[0])]
 
 def extract_scalar_value(cols: list, records: list):
     if not records:
@@ -313,16 +334,17 @@ def answer_question(question: str) -> dict:
             if llm_out.get("status", "ok") != "ok":
                 return {"answer": llm_out.get("message", "Could you rephrase the question?"), "value": None, "sql": "", "rows": [], "chart": None}
 
-    scalar_val = extract_scalar_value(cols, records)
+    label = pick_label(question, cols, records)
+    scalar_val = label if label is not None else extract_scalar_value(cols, records)
 
     if not records:
         ans_text = "No matching records were found for that query."
     elif len(records) == 1 and len(cols) == 1:
         v = records[0][cols[0]]
-        fmt_v = f"{v:,.2f}" if isinstance(v, float) else (f"{v:,}" if isinstance(v, int) else str(v))
+        fmt_v = (f"{v:,.4f}" if abs(v) < 1 else f"{v:,.2f}") if isinstance(v, float) else (f"{v:,}" if isinstance(v, int) else str(v))
         ans_text = f"{llm_out.get('message', 'Result')}: {fmt_v}"
     elif len(records) == 1:
-        parts = [f"{k}: {v:,.2f}" if isinstance(v, float) else f"{k}: {v}" for k, v in records[0].items()]
+        parts = [(f"{k}: {v:,.4f}" if abs(v) < 1 else f"{k}: {v:,.2f}") if isinstance(v, float) else f"{k}: {v}" for k, v in records[0].items()]
         ans_text = f"{llm_out.get('message', 'Result')} — " + ", ".join(parts)
     else:
         top_row = ", ".join(f"{k}={v}" for k, v in records[0].items())
