@@ -24,7 +24,7 @@ pip install dbt-duckdb
 ```
 
 ### Step B: Download Raw Data & Configure Environment Variables
-1. Download the 7 raw dataset CSV files (`restaurants.csv`, `campaigns.csv`, `city_day.csv`, `orders.csv`, `ad_clicks.csv`, `ad_delivery.csv`, `sessions.csv`) into the `data/` directory. *(Note: Pre-built `data/analytics.duckdb` and `data/ad_clicks.csv` are included so the web app and dashboards also boot immediately.)*
+1. Download the 7 raw dataset CSV files (`restaurants.csv`, `campaigns.csv`, `calendar.csv`, `orders.csv`, `ad_clicks.csv`, `ad_impressions.csv`, `sessions.csv`) into the `data/` directory (download: https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832535136-tomato_ads_v1.zip). *(Note: Pre-built `data/analytics.duckdb` and `data/ad_clicks.csv` are included so the web app and dashboards also boot immediately.)*
 2. Create a `.env` file in the repository root with your Google AI Studio API key:
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here

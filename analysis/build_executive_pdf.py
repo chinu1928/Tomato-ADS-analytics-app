@@ -51,8 +51,8 @@ story.append(Paragraph("Scope: 6-Month Evaluation (6 Apr – 4 Oct 2026 | 9 Citi
 ans_table = Table(
     [[Paragraph(
         "<b>THE ANSWER FIRST — WHAT IS TRUE ABOUT BOOST:</b><br/>"
-        "Sales quotes a <b>3.11x naive ROAS</b> (INR 2.42 Cr 24h attributed GMV / INR 77.71 lakh ad spend), but causal analysis proves "
-        "most of those orders would have happened organically. Across the 1 June Wave 1 launch (4 early vs. 5 late cities), "
+        "Sales quotes a <b>3.11x naive ROAS</b> (INR 2.42 Cr 24h attributed GMV / INR 77.71 lakh ad spend), but causal analysis does "
+        "not show that those orders are extra. Across the 1 June Wave 1 launch (4 early vs. 5 late cities), "
         "Difference-in-Differences estimates an <b>Incremental ROAS of 0.48x</b> (95% CI: <b>[-0.21x, 1.23x]</b>; Synthetic Control: <b>0.49x</b>), or 1,891 incremental orders (95% CI -85 to 3,909). "
         "Because the interval spans zero, <b>net-new GMV lift is statistically unproven</b> (inconclusive, not proof of zero). Meanwhile, "
         "the Week 21 dip was <b>not an ads failure</b>—it was a <b>64.47% UPI payment failure bug on Android 7.4.0 in Kolkata</b> costing ~<b>INR 3.21 lakh</b>.",
@@ -141,7 +141,7 @@ act_tbl = make_table(
         [
             "2. Refund wrong charges &amp; enforce hard daily budget caps",
             "368 pre-campaign-start clicks billed INR 3,561.44; 1,408 campaign-days overran daily caps by INR 69,088.12.",
-            "Immediate INR 72,649.56 merchant credit/refund restores partner trust and eliminates 100% of future pacing over-billing."
+            "Immediate INR 72,649.56 merchant credit/refund restores partner trust and is designed to stop future pacing over-billing."
         ],
         [
             "3. Pilot outcome-linked / new-customer Boost pricing",
@@ -151,7 +151,7 @@ act_tbl = make_table(
         [
             "4. Deploy automated payment-failure anomaly alerts (+2.5 sigma)",
             "Kolkata Android 7.4.0 UPI failure hit 64.47% in Week 21 undetected, losing INR 3.21 lakh GMV.",
-            "Detects city x app-version x payment spikes within 1 hour, preventing &gt;INR 3 lakh/week in preventable checkout losses."
+            "Detects city x app-version x payment spikes on live data; would have flagged week 21, limiting similar checkout losses."
         ],
         [
             "5. Enforce data hygiene &amp; read-only AI guardrails",
