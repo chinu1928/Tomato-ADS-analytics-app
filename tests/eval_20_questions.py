@@ -168,6 +168,10 @@ lines.append("""
 5. **Failure 5 - Invented table name (Q12, run of 27 December 2026, score 19/20):**
    * **What went wrong:** The model wrote SQL against `dim_c_view`, which does not exist. The table allow-list blocked it, so no answer was returned.
    * **Fix applied:** One retry that sends the error back to the model. Retried SQL passes the same safety checks. This fix was made after seeing the test, so later scores on these 20 questions are not a fully independent measure.
+6. **Failure 6 - Live run of the 15 official questions (28 December 2026):**
+   * **What went wrong:** 10 of 15 matched. Three clear questions got a clarifying question, one returned the CTR instead of the city, and a rise in GMV was reported as negative because a rule about drops was applied to it.
+   * **Fix applied:** Clearer default definitions, name-first values for "which" questions, a sign rule for changes, and decimal results kept as numbers. All 15 then matched this repo's answers. The fixes were made after seeing these questions, so this is not an independent score.
+
 """)
 
 with open("docs/ai_eval.md", "w", encoding="utf-8") as f:

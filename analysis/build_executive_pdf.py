@@ -53,7 +53,7 @@ ans_table = Table(
         "<b>THE ANSWER FIRST — WHAT IS TRUE ABOUT BOOST:</b><br/>"
         "Sales quotes a <b>3.11x naive ROAS</b> (INR 2.42 Cr 24h attributed GMV / INR 77.71 lakh ad spend), but causal analysis does "
         "not show that those orders are extra. Across the 1 June Wave 1 launch (4 early vs. 5 late cities), "
-        "Difference-in-Differences estimates an <b>Incremental ROAS of 0.48x</b> (95% CI: <b>[-0.21x, 1.23x]</b>; Synthetic Control: <b>0.49x</b>), or 1,891 incremental orders (95% CI -85 to 3,909). "
+        "Difference-in-Differences estimates an <b>Incremental ROAS of 0.48x</b> (95% CI: <b>[-0.21x, 1.23x]</b>; Synthetic Control: <b>0.48x</b>), or 1,891 incremental orders (95% CI -85 to 3,909). "
         "Because the interval spans zero, <b>net-new GMV lift is statistically unproven</b> (inconclusive, not proof of zero). Meanwhile, "
         "the Week 21 dip was <b>not an ads failure</b>—it was a <b>64.47% UPI payment failure bug on Android 7.4.0 in Kolkata</b> costing ~<b>INR 3.21 lakh</b>.",
         callout_style,
@@ -90,8 +90,8 @@ story.append(kpi_tbl)
 
 story.append(Paragraph("1. Causal Incrementality Evidence (Wave 1 Launch: 4 Early vs. 5 Late Cities)", h2_style))
 story.append(Paragraph(
-    "Pre-launch weekly GMV gaps (Weeks 1–8) were flat (mean INR 0.11M; Week 5 placebo iROAS = 0.25x), validating parallel trends. "
-    "After Wave 1 launched on 1 June (Weeks 9–16), early cities gained only +INR 27,484/city-week above control (<b>0.48x iROAS</b>; "
+    "Pre-launch weekly GMV gaps (Weeks 1–8) were flat (mean INR 19,026; Week 5 placebo iROAS = 0.25x), validating parallel trends. "
+    "After Wave 1 launched on 1 June (Weeks 9–16), early cities gained only +INR 28,823/city-week above control (<b>0.48x iROAS</b>; "
     "rain/festival-controlled TWFE = <b>0.56x</b>). Comparing Boost buyers (4.20 rating, INR 2.28L pre-GMV) vs. non-buyers (3.86 rating, INR 1.68L pre-GMV) "
     "reflects restaurant self-selection, not true ad lift.",
     body_style,
@@ -106,7 +106,7 @@ w21_tbl = make_table(
         ["Metric (Kolkata W20 vs W21)", "Week 20", "Week 21", "Change", "Root-Cause Finding"],
         ["Sessions &amp; Attempts/Session", "19,664 | 0.1792", "19,382 | 0.1798", "-1.43% | +0.33%", "Traffic &amp; checkout intent completely normal"],
         ["Order Success Rate &amp; AOV", "94.92% | INR 566.69", "77.59% | INR 554.31", "-17.33 pp | -2.18%", "Success collapsed (240.7mm rain did not cut traffic)"],
-        ["Android 7.4.0 + UPI Failure", "Baseline ~2.1%", "64.47% (606/940)", "+62.4 pp spike", "Lost 580 orders = INR 3,21,312 (~INR 3.21L) &amp; -20.91% GMV"],
+        ["Android 7.4.0 + UPI Failure", "Baseline ~1.5%", "64.47% (606/940)", "+63.0 pp spike", "Lost 580 orders = INR 3,21,312 (~INR 3.21L) &amp; -20.91% GMV"],
     ],
     [40 * mm, 29 * mm, 30 * mm, 26 * mm, 57 * mm],
     bold_first_col=True,

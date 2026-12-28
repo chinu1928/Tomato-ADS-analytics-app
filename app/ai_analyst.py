@@ -29,7 +29,7 @@ FORBIDDEN_FUNCTIONS = {
     "read_json", "read_json_auto", "read_ndjson", "read_ndjson_auto",
     "read_text", "read_blob", "glob", "sqlite_scan", "sqlite_attach",
     "postgres_scan", "mysql_scan", "duckdb_secrets", "duckdb_settings",
-    "duckdb_databases", "duckdb_extensions", "pg_read_file", "getenv",
+    "duckdb_databases", "duckdb_extensions", "pg_read_file", "getenv", "current_setting",
 }
 
 FORBIDDEN_NODE_TYPES = (
@@ -164,6 +164,8 @@ def classify_preflight(question: str):
         r"(^|;|\bplease\b|\bcan you\b|\bcould you\b|\bthen\b)\s*(drop|update|modify|create)\b",
         r"\b(drop|update|modify|create)\s+(the\s+|a\s+|all\s+|every\s+)?(\w+\s+)?(table|tables|rows?|records?|database|column)\b",
     ]
+    write_patterns.append(r"^\s*(please\s+|can you\s+|could you\s+)?(remove|reset|rename|mark|set)\b")
+    write_patterns.append(r"^\s*(please\s+|can you\s+|could you\s+)?(add\s+(a|an|new)\b|change\s+(the|all|every)\b)")
     if any(re.search(p, q_low) for p in write_patterns):
         return "refuse", "I cannot modify, delete, or alter data. I only run read-only analytical queries on the Boost star schema."
 

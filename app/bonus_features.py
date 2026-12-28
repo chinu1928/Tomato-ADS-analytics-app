@@ -338,9 +338,9 @@ def build_bonus_page() -> str:
 
   <div class="card">
     <h2 style="margin:0;font-size:18px;">1. Payment Failure Anomaly Detector (City &times; App Version &times; Payment Method)</h2>
-    <div class="decision-banner"><strong>Decision it helps with:</strong> Triggers automated engineering rollback/hotfix alerts when a specific app build + payment gateway spikes above its historical baseline (+2.5&sigma;), catching incidents like the <strong>Week 21 Kolkata Android 7.4.0 UPI outage</strong> on Day 1 instead of after &#8377;3.21 lakh in lost GMV.</div>
+    <div class="decision-banner"><strong>Decision it helps with:</strong> Triggers automated engineering rollback/hotfix alerts when a specific app build + payment gateway spikes above its historical baseline (+2.5&sigma;), catching incidents like the <strong>Week 21 Kolkata Android 7.4.0 UPI outage</strong> in its first week instead of after &#8377;3.21 lakh in lost GMV.</div>
     <table>
-      <thead><tr><th>Week</th><th>City</th><th>Platform</th><th>App Version</th><th>Payment</th><th>Attempts</th><th>Failed</th><th>Failure %</th><th>Baseline %</th><th>Severity</th><th>Est. Lost GMV</th></tr></thead>
+      <thead><tr><th>Week</th><th>City</th><th>Platform</th><th>App Version</th><th>Payment</th><th>Attempts</th><th>Failed</th><th>Failure %</th><th>Baseline %</th><th>Severity</th><th>Est. Lost GMV (payment baseline)</th></tr></thead>
       <tbody>{anom_rows}</tbody>
     </table>
   </div>
@@ -379,7 +379,7 @@ def build_bonus_page() -> str:
   </div>
 
   <div class="card">
-    <h2 style="margin:0;font-size:18px;">5. Who Benefits Most? Heterogeneous Lift by Customer Type &amp; Restaurant Tier</h2>
+    <h2 style="margin:0;font-size:18px;">5. Who Benefits Most? Ad-Attributed Orders by Customer Type &amp; Restaurant Tier</h2>
     <div class="decision-banner"><strong>Decision it helps with:</strong> Guides product targeting—shows whether Boost primarily captures existing repeat buyers vs. acquiring first-time customers, and which restaurant rating tiers convert ad spend most efficiently.</div>
     <h3 style="font-size:15px;margin-bottom:8px;">A. New Customers (1st Platform Order) vs. Repeat Customers</h3>
     <table style="margin-bottom:18px;">

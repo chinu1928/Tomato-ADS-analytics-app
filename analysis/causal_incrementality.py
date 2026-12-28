@@ -1,4 +1,4 @@
-﻿import os
+import os
 import itertools
 import duckdb
 import numpy as np
@@ -148,14 +148,17 @@ Y_late_mat = piv[late_cities].values                 # shape (26, 5)
 
 # Fit non-negative weights summing to 1 on pre-treatment Weeks 1-8 (indices 0..7)
 def loss_fn(w):
-    pred_pre = Y_late_mat[:8] @ w
-    return np.mean((Y_early_mean[:8] - pred_pre) ** 2)
+    y = (Y_early_mean[:8] - Y_early_mean[:8].mean()) / 1e4
+    X = (Y_late_mat[:8] - Y_late_mat[:8].mean(axis=0)) / 1e4
+    return np.sum((y - X @ w) ** 2)
 
 res = minimize(
     loss_fn,
     x0=np.ones(len(late_cities)) / len(late_cities),
     bounds=[(0, 1)] * len(late_cities),
     constraints={"type": "eq", "fun": lambda w: np.sum(w) - 1.0},
+    method="SLSQP",
+    options={"ftol": 1e-12, "maxiter": 1000},
 )
 sc_weights = res.x
 Y_synth = Y_late_mat @ sc_weights
@@ -372,3 +375,13 @@ with open("docs/causal_analysis.md", "w", encoding="utf-8") as f:
     f.write(report)
 
 print("Saved docs/causal_analysis.md and figures in docs/figures/ successfully.")
+
+# Keep the incremental orders result in the report
+import runpy
+r = runpy.run_path("analysis/incremental_orders.py")
+line = (f"**Incremental orders (4 early cities, weeks 9-16):** {r['estimate']:,.0f} "
+        f"(95% permutation CI {r['low']:,.0f} to {r['high']:,.0f}, p = {r['p_value']:.3f}), "
+        f"against {r['actual']:,} delivered orders. The range includes zero.")
+text = open("docs/causal_analysis.md", encoding="utf-8").read()
+text = text.replace("## 2. ", line + "\n\n## 2. ", 1)
+open("docs/causal_analysis.md", "w", encoding="utf-8").write(text)

@@ -21,8 +21,6 @@ Comparing the **4 early cities** (`Bengaluru`, `Hyderabad`, `Pune`, `Chennai`; l
 
 **Incremental orders (4 early cities, weeks 9-16):** 1,891 (95% permutation CI -85 to 3,909, p = 0.095), against 106,084 delivered orders. The range includes zero.
 
-Query and code: `analysis/incremental_orders.py`.
-
 ## 2. Parallel Trends Check (Weekly Gap Plot)
 * **Pre-Launch Stability (Weeks 1-8):** Prior to 1 June, the weekly GMV gap between Early 4 and Late 5 cities fluctuates flatly around a mean of **INR 19,026.20** (std dev **INR 17,035.93**) with no upward drift, supporting parallel trends (`docs/figures/parallel_trends.png`).
 
@@ -35,8 +33,8 @@ Query and code: `analysis/incremental_orders.py`.
 ---
 
 ## 4. Synthetic Control Counterfactual
-* **Donor Weights (fitted on Weeks 1-8):** Mumbai: 19.9%, Delhi: 20.4%, Kolkata: 19.9%, Ahmedabad: 20.4%, Jaipur: 19.9%
-* **Result:** Comparing actual Early 4 cities against the synthetic counterfactual in Weeks 9-16 yields a weekly lift of **INR +28,998.87 / city-week** (**INR 927,963.88** total incremental GMV) and a **Synthetic Control iROAS of 0.49x** (`docs/figures/synthetic_control.png`).
+* **Donor Weights (fitted on Weeks 1-8):** Mumbai: 8.7%, Delhi: 23.1%, Kolkata: 32.9%, Ahmedabad: 32.0%, Jaipur: 3.2%
+* **Result:** Comparing actual Early 4 cities against the synthetic counterfactual in Weeks 9-16 yields a weekly lift of **INR +28,667.66 / city-week** (**INR 917,365.11** total incremental GMV) and a **Synthetic Control iROAS of 0.48x** (`docs/figures/synthetic_control.png`).
 
 ---
 
@@ -75,7 +73,7 @@ Restaurants were **not randomly assigned** to Boost—they chose for themselves 
 | **Naive Last-Click ROAS (24h)** | Early 4 Cities (Weeks 9-16) | **2.97x** | N/A (Observational) | Credits all 24h post-click orders, including organic repeat orders that would have happened anyway. |
 | **Difference-in-Differences (DiD)** | Early 4 vs Late 5 (Weeks 1-8 vs 9-16) | **0.48x** | **[-0.21x, 1.23x]** | Primary causal estimate; wide CI crosses zero due to 9-city sample noise. |
 | **TWFE DiD (Rain & Festival Controls)** | Early 4 vs Late 5 (Weeks 1-8 vs 9-16) | **0.56x** | — | Controls for city weather shocks and regional festivals. |
-| **Synthetic Control** | Weighted Late Cities Match | **0.49x** | — | Matches pre-launch trajectory directly; confirms modest/uncertain lift. |
+| **Synthetic Control** | Weighted Late Cities Match | **0.48x** | — | Matches pre-launch trajectory directly; confirms modest/uncertain lift. |
 
 ### Limitations & Decision Takeaway
 1. **Low Statistical Power (9 Clusters):** With only 9 cities, localized weather/festival variance creates wide confidence intervals (`[-0.21x, 1.23x]`).

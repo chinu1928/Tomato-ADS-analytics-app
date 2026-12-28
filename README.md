@@ -6,7 +6,7 @@
   * **AI Analyst UI & API:** https://tomato-ads-analytics-app.onrender.com/ask (API: `POST /api/ask`)
   * **Decision & Audit Suite (Bonus):** https://tomato-ads-analytics-app.onrender.com/bonus
   * *Hosting Note:* Deployed on Render's Free Docker tier; the container sleeps after **15 minutes of inactivity** (~30–50s cold wake-up on the first request).
-* **2-Page Executive Readout (PDF):** [docs/executive_readout.pdf](https://github.com/chinu1928/Tomato-ADS-analytics-app)
+* **2-Page Executive Readout (PDF):** [docs/executive_readout.pdf](https://github.com/chinu1928/Tomato-ADS-analytics-app/blob/main/docs/executive_readout.pdf)
 
 ---
 
@@ -20,7 +20,7 @@ python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS / Linux:      source .venv/bin/activate
 pip install -r requirements.txt
-pip install dbt-duckdb
+pip install dbt-duckdb matplotlib reportlab
 ```
 
 ### Step B: Download Raw Data & Configure Environment Variables
@@ -144,10 +144,10 @@ Query and code: `analysis/incremental_orders.py`.
 
 ## 5. Causal Incrementality Method & Findings (`docs/causal_analysis.md`)
 * **Identification Strategy:** Exploited the staggered rollout of Boost—**4 Early Cities** (`Bengaluru`, `Hyderabad`, `Pune`, `Chennai`) launched on **1 June 2026 (Week 9)** while **5 Late Cities** (`Mumbai`, `Delhi`, `Kolkata`, `Ahmedabad`, `Jaipur`) remained unlaunched until **27 July 2026 (Week 17)**.
-* **Difference-in-Differences (Weeks 1–8 vs. Weeks 9–16):** Estimates **+INR 27,484.33 / city-week** (`INR 879,498.50` across 32 city-weeks ÷ `INR 1,843,053.78` early-city spend) = **0.48x Incremental ROAS** (TWFE with rain & festival controls: **0.56x**), compared with **2.97x naive 24h ROAS** in the same cities/weeks.
+* **Difference-in-Differences (Weeks 1–8 vs. Weeks 9–16):** Estimates **+INR 28,823.37 / city-week** (`INR 922,347.80` across 32 city-weeks ÷ `INR 1,904,663.64` early-city spend) = **0.48x Incremental ROAS** (TWFE with rain & festival controls: **0.56x**), compared with **2.97x naive 24h ROAS** in the same cities/weeks.
 * **Validation & Inference:**
-  * **Parallel Trends & Placebo:** Pre-launch weekly GMV gap (Weeks 1–8) was flat (`mean INR 0.11M`), and a fake Week 5 launch placebo yielded `0.25x`.
-  * **Synthetic Control:** Non-negative weighted mix of late cities (all five late cities) yielded **0.49x iROAS**.
+  * **Parallel Trends & Placebo:** Pre-launch weekly GMV gap (Weeks 1–8) was flat (`mean INR 19,026`), and a fake Week 5 launch placebo yielded `0.25x`.
+  * **Synthetic Control:** Non-negative weighted mix of late cities (all five late cities) yielded **0.48x iROAS**.
   * **Uncertainty (9 Clusters):** Exact 126-way permutation 95% CI is **[-0.21x, 1.23x]** (`p = 0.246`; Wild Cluster Bootstrap 95% CI: **[-0.18x, 1.11x]**). Because the interval spans zero, net-new GMV lift is **statistically inconclusive rather than proven positive**.
 
 ---
@@ -162,6 +162,6 @@ Query and code: `analysis/incremental_orders.py`.
 ---
 
 ## 7. Known Limitations & Next Steps
-1. **Cluster Power (9 Cities):** City-level DiD has wide confidence intervals (`[-0.21x, 1.23x]`); a **4-week customer-level randomized holdout (90% treatment / 10% control)** is recommended to measure user-level lift with >90% power.
+1. **Cluster Power (9 Cities):** City-level DiD has wide confidence intervals (`[-0.21x, 1.23x]`); a **4-week customer-level randomized holdout (90% treatment / 10% control)** is recommended to measure user-level lift; its power should be calculated before launch.
 2. **Self-Selection Bias:** Restaurants opted into Boost voluntarily (buyers averaged `4.20*` and `INR 2.28L` pre-launch GMV vs. `3.86*` and `INR 1.68L` for non-buyers), so observational buyer-vs-non-buyer comparisons overstate ad impact.
 3. **Free-Tier Hosting Cold Starts:** Render's `$0` Free instance sleeps after 15 minutes of inactivity (~30–50s initial wake-up).
